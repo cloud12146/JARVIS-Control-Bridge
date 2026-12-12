@@ -87,15 +87,21 @@ object JarvisCommandEngine {
         }
         is Command.ClickText -> {
             val service = JarvisAccessibilityService.instance
-            Execution(true, service?.clickVisibleText(command.text) == true,
-                if (service == null) "Screen-control Accessibility permission enable karo."
-                else "Screen text click request: ${command.text}")
+            val performed = service?.clickVisibleText(command.text) == true
+            Execution(true, performed, when {
+                service == null -> "Screen-control Accessibility permission enable karo."
+                performed -> "Clicked visible text: ${command.text}"
+                else -> "Visible clickable text nahi mila: ${command.text}"
+            })
         }
         is Command.TypeText -> {
             val service = JarvisAccessibilityService.instance
-            Execution(true, service?.typeIntoFocusedField(command.text) == true,
-                if (service == null) "Screen-control Accessibility permission enable karo."
-                else "Text entry request completed.")
+            val performed = service?.typeIntoFocusedField(command.text) == true
+            Execution(true, performed, when {
+                service == null -> "Screen-control Accessibility permission enable karo."
+                performed -> "Text focused field mein type ho gaya. Send nahi kiya."
+                else -> "Koi focused text field nahi mila; kuch type nahi hua."
+            })
         }
     }
 
