@@ -793,7 +793,8 @@ class MainActivity : Activity() {
                             val document = com.tom_roush.pdfbox.pdmodel.PDDocument.load(input)
                             try {
                                 if (document.numberOfPages > 50) throw IllegalArgumentException("PDF has ${document.numberOfPages} pages. Maximum supported is 50.")
-                                com.tom_roush.pdfbox.text.PDFTextStripper().getText(document).take(20000)
+                                val embeddedText = com.tom_roush.pdfbox.text.PDFTextStripper().getText(document).take(20000).trim()
+                                if (embeddedText.isNotBlank()) embeddedText else runScannedPdfOcr(document)
                             } finally { document.close() }
                         }.orEmpty()
                     }
@@ -805,7 +806,7 @@ class MainActivity : Activity() {
                 }.trim()
                 runOnUiThread {
                     if (extracted.isBlank()) {
-                        status.text = "Document se readable text nahi mila. Scanned PDF ke liye OCR support alag se chahiye."
+                        status.text = "Document se readable text nahi mila. Scanned PDF OCR se bhi readable text nahi mila. Clear scan try karo."
                         return@runOnUiThread
                     }
                     val preview = extracted.take(9000)
@@ -822,6 +823,52 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = "Document read error: " + (error.message ?: "unknown error") }
             }
         }
+    }
+
+
+    /**
+     * Local OCR fallback for image-only PDFs. Renders at modest resolution,
+     * processes at most 12 pages and never sends page images to the AI provider.
+     */
+    private fun runScannedPdfOcr(document: com.tom_roush.pdfbox.pdmodel.PDDocument): String {
+        val maxPages = minOf(document.numberOfPages, 12)
+        val renderer = com.tom_roush.pdfbox.rendering.PDFRenderer(document)
+        val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        val output = StringBuilder()
+        try {
+            for (page in 0 until maxPages) {
+                val bitmap = renderer.renderImageWithDPI(page, 96f, com.tom_roush.pdfbox.rendering.ImageType.RGB)
+                try {
+                    val image = InputImage.fromBitmap(bitmap, 0)
+                    val latinText = com.google.android.gms.tasks.Tasks.await(latin.process(image)).text
+                    val hindiText = com.google.android.gms.tasks.Tasks.await(devanagari.process(image)).text
+                    val lines = (latinText.lines() + hindiText.lines())
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinctBy { it.lowercase().replace(Regex("\\s+"), "") }
+                    if (lines.isNotEmpty()) {
+                        if (output.isNotEmpty()) output.append("\n\n")
+                        output.append("[Page ").append(page + 1).append("]\n")
+                        output.append(lines.joinToString("\n"))
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+                if (output.length >= 20000) break
+            }
+        } finally {
+            latin.close()
+            devanagari.close()
+        }
+        if (output.isEmpty()) throw IllegalArgumentException(
+            "PDF mein selectable text nahi mila aur OCR bhi text read nahi kar saka. Clear scan ya image quality check karo."
+        )
+        if (document.numberOfPages > maxPages) {
+            output.append("\n\n[OCR limit: first ").append(maxPages).append(" of ")
+                .append(document.numberOfPages).append(" pages processed.]")
+        }
+        return output.toString().take(20000)
     }
 
     private fun openDocumentPicker() {
