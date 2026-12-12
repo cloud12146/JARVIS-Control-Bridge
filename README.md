@@ -18,7 +18,7 @@ Native Android companion for the JARVIS personal-assistant project.
 - Permission-gated contact lookup. Calling opens the system dialer after confirmation; it never places a call automatically. SMS opens a prefilled composer and is never silently sent.
 - Local reminders persisted across reboot; Android/OEM battery policies may delay delivery.
 - Optional notification listener with a local digest of recent notifications; no automatic notification upload to Groq.
-- User-selected document picker for PDF, TXT, DOCX, XLSX and images. Selection is implemented; document parsing is not.
+- User-selected PDF, TXT, CSV, DOCX and XLSX extraction. Office files are parsed locally with size limits and previewed before any optional AI submission.
 - Optional local HTTP bridge bound only to 127.0.0.1:8765, protected by a random 192-bit bearer token.
 
 ## Setup

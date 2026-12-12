@@ -729,7 +729,11 @@ class MainActivity : Activity() {
                             } finally { document.close() }
                         }.orEmpty()
                     }
-                    else -> throw IllegalArgumentException("Abhi PDF, TXT aur CSV supported hain. DOCX/XLSX next integration mein aayenge.")
+                    name.endsWith(".docx", true) || mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
+                        DocumentExtractor.readDocx(contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("File open nahi hui."))
+                    name.endsWith(".xlsx", true) || mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ->
+                        DocumentExtractor.readXlsx(contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("File open nahi hui."))
+                    else -> throw IllegalArgumentException("Supported formats: PDF, TXT, CSV, DOCX, XLSX.")
                 }.trim()
                 runOnUiThread {
                     if (extracted.isBlank()) {
