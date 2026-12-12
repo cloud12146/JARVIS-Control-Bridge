@@ -396,9 +396,57 @@ class MainActivity : Activity() {
                 val result = JarvisCommandEngine.execute(this, command)
                 recordAction(phrases[index], result.message, result.success)
                 status.text = "Step ${index + 1}/${commands.size}: ${result.message}"
-                if (result.success) executePlanStep(phrases, commands, index + 1, speakReply) else status.text = "Plan stopped because this step failed. " + result.message
                 if (speakReply) voice.speak(result.message)
+                if (result.success) {
+                    verifyMissionStep(phrases, commands, index, speakReply, result.message)
+                } else {
+                    status.text = "Mission stopped because this step failed. " + result.message
+                    recordAction("MISSION", "Stopped after failed step ${index + 1}", false)
+                }
             }.show()
+    }
+
+    /**
+     * Give Android time to render the new screen, then show a fresh, user-reviewed
+     * snapshot before allowing the next mission step. No screen text is uploaded here.
+     */
+    private fun verifyMissionStep(
+        phrases: List<String>,
+        commands: List<JarvisCommandEngine.Command>,
+        completedIndex: Int,
+        speakReply: Boolean,
+        outcome: String
+    ) {
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            val service = JarvisAccessibilityService.instance
+            val snapshot = service?.let {
+                runCatching { it.captureVisibleText(1600) }
+                    .getOrElse { error -> "Screen capture failed: ${error.message ?: "unknown error"}" }
+            } ?: "Screen-control Accessibility is not enabled. Please visually check the phone before continuing."
+            val nextIndex = completedIndex + 1
+            val title = "Verify step ${completedIndex + 1}/${commands.size}"
+            val message = "Action result: $outcome\n\nFresh screen snapshot (local preview only):\n${snapshot.take(2400)}\n\nCheck that the expected screen/result is visible."
+            val dialog = AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton("Stop mission") { _, _ ->
+                    recordAction("MISSION", "User stopped after verifying step ${completedIndex + 1}", false)
+                    status.text = "Mission stopped by user."
+                    if (speakReply) voice.speak("Mission rok di.")
+                }
+            if (nextIndex < commands.size) {
+                dialog.setPositiveButton("Verified — next step") { _, _ ->
+                    executePlanStep(phrases, commands, nextIndex, speakReply)
+                }
+            } else {
+                dialog.setPositiveButton("Finish mission") { _, _ ->
+                    recordAction("MISSION", "All ${commands.size} steps completed and reviewed", true)
+                    status.text = "JARVIS mission complete. Last screen reviewed."
+                    if (speakReply) voice.speak("Mission complete.")
+                }
+            }
+            dialog.show()
+        }, 1000L)
     }
 
     private fun actionDescription(command: JarvisCommandEngine.Command): String = when (command) {
