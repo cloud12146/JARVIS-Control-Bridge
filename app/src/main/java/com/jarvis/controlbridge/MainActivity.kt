@@ -700,7 +700,7 @@ class MainActivity : Activity() {
         aiExecutor.execute {
             try {
                 val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Selected document"
+                    ?.use { cursor: android.database.Cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Selected document"
                 val mime = contentResolver.getType(uri).orEmpty()
                 val extracted = when {
                     mime == "text/plain" || name.endsWith(".txt", true) || name.endsWith(".csv", true) -> {
@@ -722,10 +722,10 @@ class MainActivity : Activity() {
                     mime == "application/pdf" || name.endsWith(".pdf", true) -> {
                         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
                         contentResolver.openInputStream(uri)?.use { input ->
-                            val document = org.apache.pdfbox.pdmodel.PDDocument.load(input)
+                            val document = com.tom_roush.pdfbox.pdmodel.PDDocument.load(input)
                             try {
                                 if (document.numberOfPages > 50) throw IllegalArgumentException("PDF has ${document.numberOfPages} pages. Maximum supported is 50.")
-                                org.apache.pdfbox.text.PDFTextStripper().getText(document).take(20000)
+                                com.tom_roush.pdfbox.text.PDFTextStripper().getText(document).take(20000)
                             } finally { document.close() }
                         }.orEmpty()
                     }
