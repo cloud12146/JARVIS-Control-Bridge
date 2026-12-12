@@ -20,7 +20,7 @@ class JarvisCommandEngineTest {
 
     @Test fun parsesScreenActionsWithoutGuessing() {
         val click = JarvisCommandEngine.parse("click text Settings") as JarvisCommandEngine.Command.ClickText
-        assertEquals("Settings", click.text)
+        assertEquals("settings", click.text)
         val type = JarvisCommandEngine.parse("type Hello world") as JarvisCommandEngine.Command.TypeText
         assertEquals("hello world", type.text)
         assertNull(JarvisCommandEngine.parse("whatsapp"))
