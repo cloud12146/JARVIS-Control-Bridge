@@ -486,7 +486,7 @@ class MainActivity : Activity() {
                 lines.add(time + "  •  " + label + "\n" + item.optString("request").take(100) + "\n" + item.optString("outcome").take(140))
             }
         }
-        val bridge = if (BridgeServer.isRunning()) "Running on localhost:" + BridgeServer.PORT else "Stopped"
+        val bridge = "Check the persistent JARVIS Bridge notification for live service status (localhost:" + BridgeServer.PORT + ")"
         val accessibility = if (JarvisAccessibilityService.instance != null) "Enabled" else "Not connected"
         val body = buildString {
             append("JARVIS 2.0 — MISSION OVERVIEW\n\n")
