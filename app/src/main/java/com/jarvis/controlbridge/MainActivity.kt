@@ -98,6 +98,7 @@ class MainActivity : Activity() {
         })
         layout.addView(actionButton("Review local notification digest") { showNotificationDigest() })
         layout.addView(actionButton("Review JARVIS saved memories") { showSavedMemories() })
+        layout.addView(actionButton("Review AI action history") { showActionHistory() })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable reminder notifications") { requestFeaturePermissions(notificationPermissions(), "Notifications") })
@@ -294,35 +295,86 @@ class MainActivity : Activity() {
     }
 
     private fun handleDeviceCommand(prompt: String, speakReply: Boolean): Boolean {
+        val parts = prompt.trim().split(Regex("(?i)\\s+(?:then|phir|aur phir)\\s+"))
+        if (parts.size > 1) {
+            if (parts.size > 5) { status.text = "Ek plan mein maximum 5 steps allowed hain."; return true }
+            val parsed = parts.map { JarvisCommandEngine.parse(it) }
+            if (parsed.any { it == null }) { status.text = "Plan ka ek step samajh nahi aaya. Simple app/action command ke saath dobara bolo."; return true }
+            runConfirmedActionPlan(parts, parsed.filterNotNull(), speakReply)
+            return true
+        }
         val command = JarvisCommandEngine.parse(prompt) ?: return false
-        fun runCommand() {
-            val result = JarvisCommandEngine.execute(this, command)
-            status.text = result.message
-            if (result.success && command !is JarvisCommandEngine.Command.ClickText &&
-                command !is JarvisCommandEngine.Command.TypeText) {
-                JarvisMemory.remember(this, "user", prompt)
-                JarvisMemory.remember(this, "assistant", result.message)
-            }
-            if (speakReply) voice.speak(result.message)
-        }
-        when (command) {
-            is JarvisCommandEngine.Command.ClickText -> AlertDialog.Builder(this)
-                .setTitle("Confirm screen action")
-                .setMessage("JARVIS will click the visible text: ${command.text}")
-                .setNegativeButton("Cancel") { _, _ -> if (speakReply) voice.speak("Theek hai, cancel kar diya.") }
-                .setPositiveButton("Click") { _, _ -> runCommand() }
-                .show()
-            is JarvisCommandEngine.Command.TypeText -> AlertDialog.Builder(this)
-                .setTitle("Confirm text entry")
-                .setMessage("JARVIS will type into the currently focused field. It will not press Send.\\n\\n${command.text}")
-                .setNegativeButton("Cancel") { _, _ -> if (speakReply) voice.speak("Theek hai, cancel kar diya.") }
-                .setPositiveButton("Type") { _, _ -> runCommand() }
-                .show()
-            else -> runCommand()
-        }
+        AlertDialog.Builder(this).setTitle("Confirm JARVIS action")
+            .setMessage(actionDescription(command) + "\n\nJARVIS will perform only this one action.")
+            .setNegativeButton("Cancel") { _, _ -> recordAction(prompt, "Cancelled by user", false); if (speakReply) voice.speak("Theek hai, cancel kar diya.") }
+            .setPositiveButton("Confirm") { _, _ ->
+                val result = JarvisCommandEngine.execute(this, command)
+                recordAction(prompt, result.message, result.success)
+                status.text = result.message
+                if (result.success && command !is JarvisCommandEngine.Command.ClickText && command !is JarvisCommandEngine.Command.TypeText) {
+                    JarvisMemory.remember(this, "user", prompt); JarvisMemory.remember(this, "assistant", result.message)
+                }
+                if (speakReply) voice.speak(result.message)
+            }.show()
         return true
     }
 
+    private fun runConfirmedActionPlan(phrases: List<String>, commands: List<JarvisCommandEngine.Command>, speakReply: Boolean) {
+        val preview = commands.mapIndexed { i, command -> "${i + 1}. ${actionDescription(command)}" }.joinToString("\n")
+        AlertDialog.Builder(this).setTitle("Review action plan (${commands.size} steps)")
+            .setMessage(preview + "\n\nHar step se pehle alag confirmation li jayegi. Cancel karne par baaki steps nahi chalenge.")
+            .setNegativeButton("Cancel plan") { _, _ -> recordAction(phrases.joinToString(" then "), "Plan cancelled before start", false) }
+            .setPositiveButton("Start plan") { _, _ -> executePlanStep(phrases, commands, 0, speakReply) }.show()
+    }
+
+    private fun executePlanStep(phrases: List<String>, commands: List<JarvisCommandEngine.Command>, index: Int, speakReply: Boolean) {
+        if (index >= commands.size) { status.text = "JARVIS action plan complete."; if (speakReply) voice.speak("Plan complete."); return }
+        val command = commands[index]
+        AlertDialog.Builder(this).setTitle("Confirm step ${index + 1} of ${commands.size}")
+            .setMessage(actionDescription(command) + "\n\nOnly this step will run now.")
+            .setNegativeButton("Stop plan") { _, _ -> recordAction(phrases[index], "Plan stopped by user at step ${index + 1}", false); status.text = "Action plan stopped." }
+            .setPositiveButton("Confirm step") { _, _ ->
+                val result = JarvisCommandEngine.execute(this, command)
+                recordAction(phrases[index], result.message, result.success)
+                status.text = "Step ${index + 1}/${commands.size}: ${result.message}"
+                if (result.success) executePlanStep(phrases, commands, index + 1, speakReply) else status.text = "Plan stopped because this step failed. " + result.message
+                if (speakReply) voice.speak(result.message)
+            }.show()
+    }
+
+    private fun actionDescription(command: JarvisCommandEngine.Command): String = when (command) {
+        is JarvisCommandEngine.Command.OpenApp -> "Open ${command.label}"
+        JarvisCommandEngine.Command.Back -> "Go back one screen"
+        JarvisCommandEngine.Command.Home -> "Go to home screen"
+        is JarvisCommandEngine.Command.ClickText -> "Click visible text: ${command.text}"
+        is JarvisCommandEngine.Command.TypeText -> "Type into focused field (will not press Send): ${command.text}"
+    }
+
+    private fun recordAction(request: String, outcome: String, success: Boolean) {
+        val prefs = getSharedPreferences("jarvis_action_history", MODE_PRIVATE)
+        val items = runCatching { org.json.JSONArray(prefs.getString("items", "[]")) }.getOrElse { org.json.JSONArray() }
+        val entry = org.json.JSONObject().put("time", System.currentTimeMillis()).put("request", request.take(300)).put("outcome", outcome.take(300)).put("success", success)
+        val next = org.json.JSONArray()
+        for (i in maxOf(0, items.length() - 49) until items.length()) next.put(items.optJSONObject(i))
+        next.put(entry)
+        prefs.edit().putString("items", next.toString()).apply()
+    }
+
+    private fun showActionHistory() {
+        val prefs = getSharedPreferences("jarvis_action_history", MODE_PRIVATE)
+        val items = runCatching { org.json.JSONArray(prefs.getString("items", "[]")) }.getOrNull()
+        if (items == null || items.length() == 0) { status.text = "Abhi koi AI action history nahi hai."; return }
+        val lines = mutableListOf<String>()
+        for (i in (0 until items.length()).reversed()) {
+            val item = items.optJSONObject(i) ?: continue
+            val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.optLong("time")))
+            val state = if (item.optBoolean("success")) "SUCCESS" else "STOPPED / FAILED"
+            lines.add("$time — $state\n${item.optString("request")}\n${item.optString("outcome")}")
+        }
+        AlertDialog.Builder(this).setTitle("JARVIS action history — on this phone").setMessage(lines.joinToString("\n\n"))
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Clear history") { _, _ -> prefs.edit().remove("items").apply(); status.text = "Action history cleared from this phone." }.show()
+    }
     private fun handlePhoneCommand(prompt: String): Boolean {
         val callMatch = Regex("(?i)^(?:call|phone|dial)\\s+(.+)$").matchEntire(prompt.trim())
         val smsMatch = Regex("(?i)^(?:sms|text|message)\\s+([^:]{1,80}):\\s*(.+)$").matchEntire(prompt.trim())
