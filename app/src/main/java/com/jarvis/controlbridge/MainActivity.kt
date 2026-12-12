@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,6 +20,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.security.SecureRandom
 import java.util.concurrent.Executors
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -104,6 +108,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
         layout.addView(actionButton("Understand current screen") { showScreenUnderstanding() })
+        layout.addView(actionButton("Camera — read text in a photo") { captureCameraPhoto() })
         layout.addView(actionButton("Start secure local bridge") {
             startForegroundService(Intent(this, BridgeForegroundService::class.java))
             status.text = "Bridge starting on localhost port " + BridgeServer.PORT + ". Keep token private."
@@ -113,6 +118,43 @@ class MainActivity : Activity() {
             status.text = "Bridge stopped."
         })
         setContentView(layout)
+    }
+
+    private fun captureCameraPhoto() {
+        val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+        if (intent.resolveActivity(packageManager) == null) {
+            status.text = "Camera app available nahi hai."
+            return
+        }
+        runCatching { startActivityForResult(intent, REQUEST_CAMERA) }
+            .onFailure { status.text = "Camera open nahi hua: " + (it.message ?: "error") }
+    }
+
+    private fun recognizePhotoText(bitmap: Bitmap) {
+        status.text = "Photo ka text phone par hi read ho raha hai..."
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { result ->
+                recognizer.close()
+                val extracted = result.text.trim().take(7000)
+                if (extracted.isBlank()) {
+                    status.text = "Photo mein readable text nahi mila. Clear photo lekar dobara try karo."
+                    return@addOnSuccessListener
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Camera OCR — private preview")
+                    .setMessage(extracted)
+                    .setNegativeButton("Close", null)
+                    .setPositiveButton("Ask JARVIS AI") { _, _ ->
+                        sendPrompt("Explain this text read from my camera photo. Reply in my language and do not claim to perform any action.\\n\\nPHOTO TEXT:\\n" + extracted, false)
+                    }
+                    .show()
+                status.text = "Photo text read complete. AI ko bhejne se pehle tumhari permission zaroori hai."
+            }
+            .addOnFailureListener { error ->
+                recognizer.close()
+                status.text = "Photo text read nahi ho paya: " + (error.message ?: "unknown error")
+            }
     }
 
     private fun showScreenUnderstanding() {
@@ -440,6 +482,12 @@ class MainActivity : Activity() {
     @Deprecated("Uses the platform activity result callback for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CAMERA && resultCode == RESULT_OK) {
+            val bitmap = data?.extras?.get("data") as? Bitmap
+            if (bitmap != null) recognizePhotoText(bitmap)
+            else status.text = "Camera photo receive nahi hui. Dobara try karo."
+            return
+        }
         if (requestCode == REQUEST_DOCUMENT && resultCode == RESULT_OK) {
             val uri: Uri? = data?.data
             status.text = if (uri != null) {
@@ -485,5 +533,6 @@ class MainActivity : Activity() {
         const val TOKEN_KEY = "pairing_token"
         private const val REQUEST_FEATURE = 4101
         private const val REQUEST_DOCUMENT = 4102
+        private const val REQUEST_CAMERA = 4103
     }
 }
