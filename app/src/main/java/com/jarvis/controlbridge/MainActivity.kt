@@ -67,6 +67,7 @@ class MainActivity : Activity() {
         layout.addView(status)
         layout.addView(actionButton("Connect Groq AI securely") { configureGroqKey() })
         layout.addView(actionButton("Chat with JARVIS") { askJarvis() })
+        layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable contacts") { requestFeaturePermissions(arrayOf(Manifest.permission.READ_CONTACTS), "Contacts") })
         layout.addView(actionButton("Enable photos and videos") { requestFeaturePermissions(mediaPermissions(), "Photos and videos") })
@@ -133,7 +134,10 @@ class MainActivity : Activity() {
                 status.text = "JARVIS soch raha hai..."
                 aiExecutor.execute {
                     try {
-                        val answer = GroqClient.ask(key, prompt)
+                        val history = JarvisMemory.history(this)
+                        JarvisMemory.remember(this, "user", prompt)
+                        val answer = GroqClient.ask(key, prompt, history)
+                        JarvisMemory.remember(this, "assistant", answer)
                         runOnUiThread {
                             AlertDialog.Builder(this)
                                 .setTitle("JARVIS")
@@ -148,6 +152,18 @@ class MainActivity : Activity() {
                         }
                     }
                 }
+            }
+            .show()
+    }
+
+    private fun confirmClearMemory() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear JARVIS memory?")
+            .setMessage("This deletes the recent conversation history stored privately on this phone. Your Groq key is not affected.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Clear") { _, _ ->
+                JarvisMemory.clear(this)
+                status.text = "Recent conversation memory cleared."
             }
             .show()
     }
