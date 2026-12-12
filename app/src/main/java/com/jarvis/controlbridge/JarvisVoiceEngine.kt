@@ -30,7 +30,14 @@ class JarvisVoiceEngine(
             val result = tts?.setLanguage(Locale("hi", "IN")) ?: TextToSpeech.ERROR
             ready = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
-            tts?.setSpeechRate(0.94f)
+            tts?.setSpeechRate(0.90f)
+            val savedVoice = appContext.getSharedPreferences("jarvis_voice", Context.MODE_PRIVATE)
+                .getString("hindi_voice_name", null)
+            if (!savedVoice.isNullOrBlank()) {
+                tts?.voices?.firstOrNull { it.name == savedVoice && it.locale.language == "hi" }?.let {
+                    tts?.voice = it
+                }
+            }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onError(utteranceId: String?) {
@@ -107,6 +114,29 @@ class JarvisVoiceEngine(
             }
             engine.startListening(intent)
         }
+    }
+
+
+    /** Installed Hindi voices exposed by the Android TTS engine on this phone. */
+    fun availableHindiVoices(): List<TextToSpeech.Voice> =
+        runCatching {
+            tts?.voices.orEmpty()
+                .filter { it.locale.language == "hi" }
+                .distinctBy { it.name }
+                .sortedWith(compareBy<TextToSpeech.Voice> { it.isNetworkConnectionRequired }.thenBy { it.name })
+        }.getOrDefault(emptyList())
+
+    /** Select and remember a voice by its exact engine-provided name. */
+    fun selectHindiVoice(name: String): Boolean {
+        val selected = availableHindiVoices().firstOrNull { it.name == name } ?: return false
+        val result = runCatching {
+            tts?.voice = selected
+            appContext.getSharedPreferences("jarvis_voice", Context.MODE_PRIVATE)
+                .edit().putString("hindi_voice_name", selected.name).apply()
+            true
+        }.getOrDefault(false)
+        if (result) onStatus("Hindi voice selected: " + selected.name)
+        return result
     }
 
     fun speak(text: String) {

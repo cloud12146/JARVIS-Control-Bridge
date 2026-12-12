@@ -94,6 +94,7 @@ class MainActivity : Activity() {
             else requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
         })
         layout.addView(actionButton("Jarvis Ruko — stop voice") { voice.stopSpeaking() })
+        layout.addView(actionButton("Choose Hindi voice") { chooseHindiVoice() })
         layout.addView(actionButton("Connect Groq AI securely") { configureGroqKey() })
         layout.addView(actionButton("Chat with JARVIS") { askJarvis() })
         layout.addView(actionButton("Set a JARVIS reminder") { createReminder() })
@@ -388,6 +389,30 @@ class MainActivity : Activity() {
                 val updated = JarvisMemory.updateFact(this, index, field.text.toString())
                 status.text = if (updated) "Memory updated." else "Memory not changed. Check that it is not blank or duplicated."
             }
+            .show()
+    }
+
+
+    private fun chooseHindiVoice() {
+        val voices = voice.availableHindiVoices()
+        if (voices.isEmpty()) {
+            status.text = "Phone ke TTS engine mein Hindi voices nahi mili. Android Settings > Text-to-speech mein Hindi voice install karo."
+            return
+        }
+        val labels = voices.map { item ->
+            item.name + if (item.isNetworkConnectionRequired) " (online)" else " (device)"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Choose installed Hindi voice")
+            .setItems(labels) { _, which ->
+                val selected = voices[which]
+                status.text = if (voice.selectHindiVoice(selected.name)) {
+                    "Hindi voice saved. Test it with Speak once."
+                } else {
+                    "Voice could not be selected. Try another installed Hindi voice."
+                }
+            }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
