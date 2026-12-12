@@ -101,6 +101,7 @@ class MainActivity : Activity() {
         layout.addView(actionButton("Review local notification digest") { showNotificationDigest() })
         layout.addView(actionButton("Review JARVIS saved memories") { showSavedMemories() })
         layout.addView(actionButton("Review AI action history") { showActionHistory() })
+        layout.addView(actionButton("Mission Dashboard — JARVIS 2.0") { showMissionDashboard() })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable reminder notifications") { requestFeaturePermissions(notificationPermissions(), "Notifications") })
@@ -467,6 +468,41 @@ class MainActivity : Activity() {
         prefs.edit().putString("items", next.toString()).apply()
     }
 
+    /** Read-only overview of locally recorded mission/action activity. */
+    private fun showMissionDashboard() {
+        val prefs = getSharedPreferences("jarvis_action_history", MODE_PRIVATE)
+        val items = runCatching { org.json.JSONArray(prefs.getString("items", "[]")) }
+            .getOrElse { org.json.JSONArray() }
+        var successful = 0
+        var stopped = 0
+        val lines = mutableListOf<String>()
+        for (i in (0 until items.length()).reversed()) {
+            val item = items.optJSONObject(i) ?: continue
+            val ok = item.optBoolean("success")
+            if (ok) successful++ else stopped++
+            if (lines.size < 10) {
+                val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(item.optLong("time")))
+                val label = if (ok) "DONE" else "STOPPED / FAILED"
+                lines.add(time + "  •  " + label + "\n" + item.optString("request").take(100) + "\n" + item.optString("outcome").take(140))
+            }
+        }
+        val bridge = if (BridgeServer.isRunning()) "Running on localhost:" + BridgeServer.PORT else "Stopped"
+        val accessibility = if (JarvisAccessibilityService.instance != null) "Enabled" else "Not connected"
+        val body = buildString {
+            append("JARVIS 2.0 — MISSION OVERVIEW\n\n")
+            append("Recorded successful actions: " + successful + "\n")
+            append("Stopped / failed actions: " + stopped + "\n")
+            append("Screen-control service: " + accessibility + "\n")
+            append("Local bridge: " + bridge + "\n\n")
+            append("RECENT ACTIVITY (stored on this phone)\n")
+            append(if (lines.isEmpty()) "No activity recorded yet." else lines.joinToString("\n\n"))
+            append("\n\nMission steps still require your confirmation and screen review. This dashboard does not claim background or autonomous execution.")
+        }
+        AlertDialog.Builder(this).setTitle("Mission Dashboard").setMessage(body)
+            .setPositiveButton("Close", null)
+            .setNeutralButton("Full action history") { _, _ -> showActionHistory() }
+            .show()
+    }
     private fun showActionHistory() {
         val prefs = getSharedPreferences("jarvis_action_history", MODE_PRIVATE)
         val items = runCatching { org.json.JSONArray(prefs.getString("items", "[]")) }.getOrNull()
