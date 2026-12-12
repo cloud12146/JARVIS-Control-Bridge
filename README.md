@@ -40,3 +40,10 @@ Native Android companion for the JARVIS assistant, with a local-only screen-cont
 
 ## Existing Termux assistant
 The existing `~/JARVIS-AI` project and its `.env` remain separate and unchanged. Do not delete the old project or its Groq key until native migration and device testing are complete.
+
+
+## Proactive intelligence (new)
+- Local reminders use Android AlarmManager and a dedicated notification channel. Reminders are scheduled on-device; exact-alarm special access is not requested.
+- Optional NotificationListenerService stores only the latest 30 notification title/text snippets locally on the phone. It excludes JARVIS's own notifications and does not upload the digest to Groq automatically.
+- User must explicitly enable notification access in Android Settings. Notification contents can be sensitive; review and clear the local digest from the app.
+- Reminder scheduling and notification-listener behavior still require physical-device verification. Android/OEM battery policies may delay background delivery.
