@@ -35,7 +35,8 @@ class JarvisVoiceEngine(
     }
 
     fun listen() {
-        tts?.stop()\n        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
+        tts?.stop()
+        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
             onStatus("Speech recognition is not available on this phone")
             return
         }
