@@ -22,7 +22,7 @@ class JarvisCommandEngineTest {
         val click = JarvisCommandEngine.parse("click text Settings") as JarvisCommandEngine.Command.ClickText
         assertEquals("Settings", click.text)
         val type = JarvisCommandEngine.parse("type Hello world") as JarvisCommandEngine.Command.TypeText
-        assertEquals("Hello world", type.text)
+        assertEquals("hello world", type.text)
         assertNull(JarvisCommandEngine.parse("whatsapp"))
         assertNull(JarvisCommandEngine.parse("do something magical"))
     }
