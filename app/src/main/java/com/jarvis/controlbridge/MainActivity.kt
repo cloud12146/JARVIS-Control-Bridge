@@ -23,6 +23,7 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private val aiExecutor = Executors.newSingleThreadExecutor()
+    private lateinit var voice: JarvisVoiceEngine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +75,12 @@ class MainActivity : Activity() {
         layout.addView(subtitle)
         layout.addView(tokenView)
         layout.addView(status)
+        voice = JarvisVoiceEngine(this, { phrase -> sendPrompt(phrase, true) }, { message -> runOnUiThread { status.text = message } })
+        layout.addView(actionButton("Speak to JARVIS (Hindi / Hinglish)") {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.listen()
+            else requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
+        })
+        layout.addView(actionButton("Jarvis Ruko — stop voice") { voice.stopSpeaking() })
         layout.addView(actionButton("Connect Groq AI securely") { configureGroqKey() })
         layout.addView(actionButton("Chat with JARVIS") { askJarvis() })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
@@ -129,40 +136,40 @@ class MainActivity : Activity() {
             .setTitle("Talk to JARVIS")
             .setView(field)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Send") { _, _ ->
-                val prompt = field.text.toString().trim()
-                val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
-                if (key.isNullOrBlank()) {
-                    status.text = "Pehle Connect Groq AI securely se API key save karo."
-                    return@setPositiveButton
-                }
-                if (prompt.isBlank()) {
-                    status.text = "Message khaali hai."
-                    return@setPositiveButton
-                }
-                status.text = "JARVIS soch raha hai..."
-                aiExecutor.execute {
-                    try {
-                        val history = JarvisMemory.history(this)
-                        JarvisMemory.remember(this, "user", prompt)
-                        val answer = GroqClient.ask(key, prompt, history)
-                        JarvisMemory.remember(this, "assistant", answer)
-                        runOnUiThread {
-                            AlertDialog.Builder(this)
-                                .setTitle("JARVIS")
-                                .setMessage(answer)
-                                .setPositiveButton("OK", null)
-                                .show()
-                            status.text = "JARVIS ready."
-                        }
-                    } catch (e: Exception) {
-                        runOnUiThread {
-                            status.text = "AI error: " + (e.message ?: "Request failed")
-                        }
-                    }
-                }
-            }
+            .setPositiveButton("Send") { _, _ -> sendPrompt(field.text.toString().trim(), false) }
             .show()
+    }
+
+    private fun sendPrompt(prompt: String, speakReply: Boolean) {
+        val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
+        if (key.isNullOrBlank()) {
+            status.text = "Pehle Connect Groq AI securely se API key save karo."
+            return
+        }
+        if (prompt.isBlank()) {
+            status.text = "Message khaali hai."
+            return
+        }
+        status.text = "JARVIS soch raha hai..."
+        aiExecutor.execute {
+            try {
+                val history = JarvisMemory.history(this)
+                val answer = GroqClient.ask(key, prompt, history)
+                JarvisMemory.remember(this, "user", prompt)
+                JarvisMemory.remember(this, "assistant", answer)
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("JARVIS")
+                        .setMessage(answer)
+                        .setPositiveButton("OK", null)
+                        .show()
+                    status.text = "JARVIS ready."
+                    if (speakReply) voice.speak(answer)
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "AI error: " + (e.message ?: "Request failed") }
+            }
+        }
     }
 
     private fun confirmClearMemory() {
@@ -252,6 +259,12 @@ class MainActivity : Activity() {
                 "Some permissions were denied. JARVIS will keep those features disabled."
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (::voice.isInitialized) voice.shutdown()
+        aiExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
