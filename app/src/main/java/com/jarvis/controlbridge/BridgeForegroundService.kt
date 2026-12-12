@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.IBinder
 
 class BridgeForegroundService : Service() {
+    private var bridge: BridgeServer? = null
+
     override fun onCreate() {
         super.onCreate()
         val manager = getSystemService(NotificationManager::class.java)
@@ -23,14 +25,25 @@ class BridgeForegroundService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }.setContentTitle("JARVIS Bridge")
-            .setContentText("Local bridge service is active. No remote access is enabled.")
+            .setContentText("Secure local control is active on this phone only.")
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setOngoing(true)
             .build()
         startForeground(NOTIFICATION_ID, notification)
+        val token = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
+            .getString(MainActivity.TOKEN_KEY, null)
+        if (!token.isNullOrBlank()) {
+            bridge = BridgeServer(this).also { it.start(token) }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+
+    override fun onDestroy() {
+        bridge?.stop()
+        bridge = null
+        super.onDestroy()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
