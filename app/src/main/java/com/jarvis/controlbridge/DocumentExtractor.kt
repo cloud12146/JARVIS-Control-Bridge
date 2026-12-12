@@ -19,7 +19,7 @@ object DocumentExtractor {
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory && entry.name in setOf("word/document.xml", "xl/sharedStrings.xml", "xl/worksheets/sheet1.xml")) {
+                if (!entry.isDirectory && (entry.name == "word/document.xml" || entry.name == "xl/sharedStrings.xml" || entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml")))) {
                     val out = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(8192)
                     var size = 0
@@ -71,32 +71,44 @@ object DocumentExtractor {
 
     fun readXlsx(input: InputStream): String {
         val files = entries(input)
-        val sheetBytes = files["xl/worksheets/sheet1.xml"] ?: throw IllegalArgumentException("XLSX first worksheet nahi mili.")
+        val sheetNames = files.keys
+            .filter { it.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml")) }
+            .sortedBy { it.substringAfterLast("sheet").substringBefore(".xml").toIntOrNull() ?: Int.MAX_VALUE }
+        if (sheetNames.isEmpty()) throw IllegalArgumentException("XLSX worksheet nahi mili.")
         val shared = files["xl/sharedStrings.xml"]?.let { bytes ->
             val items = parse(bytes).getElementsByTagNameNS("*", "si")
             (0 until items.length).map { i -> texts(items.item(i) as Element).joinToString("") }
         }.orEmpty()
-        val rows = parse(sheetBytes).getElementsByTagNameNS("*", "row")
         val out = StringBuilder()
-        var seen = 0
-        for (r in 0 until minOf(rows.length, MAX_ROWS)) {
-            val row = rows.item(r) as? Element ?: continue
-            val cells = row.getElementsByTagNameNS("*", "c")
-            val values = mutableListOf<String>()
-            for (c in 0 until cells.length) {
-                if (++seen > MAX_CELLS) break
-                val cell = cells.item(c) as? Element ?: continue
-                val raw = cell.getElementsByTagNameNS("*", "v").item(0)?.textContent.orEmpty()
-                values.add(when (cell.getAttribute("t")) {
-                    "s" -> raw.toIntOrNull()?.let { shared.getOrNull(it) }.orEmpty()
-                    "inlineStr" -> texts(cell).joinToString("")
-                    "b" -> if (raw == "1") "TRUE" else "FALSE"
-                    else -> raw
-                })
+        var seenRows = 0
+        var seenCells = 0
+        for ((sheetIndex, sheetName) in sheetNames.withIndex()) {
+            if (sheetIndex > 0) out.append("\n")
+            out.append("[Worksheet ").append(sheetIndex + 1).append("]\n")
+            val rows = parse(files.getValue(sheetName)).getElementsByTagNameNS("*", "row")
+            for (r in 0 until rows.length) {
+                if (seenRows >= MAX_ROWS) break
+                seenRows++
+                val row = rows.item(r) as? Element ?: continue
+                val cells = row.getElementsByTagNameNS("*", "c")
+                val values = mutableListOf<String>()
+                for (cellIndex in 0 until cells.length) {
+                    if (seenCells >= MAX_CELLS) break
+                    seenCells++
+                    val cell = cells.item(cellIndex) as? Element ?: continue
+                    val raw = cell.getElementsByTagNameNS("*", "v").item(0)?.textContent.orEmpty()
+                    values.add(when (cell.getAttribute("t")) {
+                        "s" -> raw.toIntOrNull()?.let { shared.getOrNull(it) }.orEmpty()
+                        "inlineStr" -> texts(cell).joinToString("")
+                        "b" -> if (raw == "1") "TRUE" else "FALSE"
+                        else -> raw
+                    })
+                }
+                if (values.any { it.isNotBlank() }) out.append(values.joinToString(" | ")).append('\n')
+                require(out.length <= MAX_OUTPUT_CHARS) { "XLSX text safe limit se bada hai." }
+                if (seenCells >= MAX_CELLS || seenRows >= MAX_ROWS) break
             }
-            if (values.any { it.isNotBlank() }) out.append(values.joinToString(" | ")).append('\n')
-            require(out.length <= MAX_OUTPUT_CHARS) { "XLSX text safe limit se bada hai." }
-            if (seen > MAX_CELLS) break
+            if (seenCells >= MAX_CELLS || seenRows >= MAX_ROWS) break
         }
         return out.toString().trim()
     }
