@@ -55,10 +55,10 @@ object JarvisCommandEngine {
             .find(text)?.groupValues?.get(1)?.trim()
         if (!type.isNullOrBlank() && type.length <= 1000) return Command.TypeText(type)
 
-        val openPattern = Regex("^(?:(?:please )?(?:open|launch| kholo|khol do|chalao|start)\\s+|(?:kholo|khol do|chalao)\\s+)(.+)$")
-        val candidate = openPattern.find(text)?.groupValues?.get(1)?.trim()
-            ?: return null
-        val app = apps.firstOrNull { item -> item.aliases.any { candidate == it || candidate.contains(it) } }
+        val hasOpenVerb = listOf("open", "launch", "start", "kholo", "khol do", "chalao", "खोलो", "खोल दो", "चलाओ")
+            .any { text.contains(it) }
+        if (!hasOpenVerb) return null
+        val app = apps.firstOrNull { item -> item.aliases.any { text.contains(it) } }
         return app?.let { Command.OpenApp(it.label, it.packageName) }
     }
 
