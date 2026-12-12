@@ -551,7 +551,14 @@ class MainActivity : Activity() {
     @Deprecated("Uses the platform activity result callback for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_OCR_IMAGE && resultCode == RESULT_OK) {\n            val uri = data?.data\n            if (uri == null) { status.text = "Photo select nahi hui."; return }\n            try { recognizeImage(InputImage.fromFilePath(this, uri)) }\n            catch (error: Exception) { status.text = "Photo open nahi hui: " + (error.message ?: "error") }\n            return\n        }\n        if (requestCode == REQUEST_CAMERA && resultCode == RESULT_OK) {
+        if (requestCode == REQUEST_OCR_IMAGE && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri == null) { status.text = "Photo select nahi hui."; return }
+            try { recognizeImage(InputImage.fromFilePath(this, uri)) }
+            catch (error: Exception) { status.text = "Photo open nahi hui: " + (error.message ?: "error") }
+            return
+        }
+        if (requestCode == REQUEST_CAMERA && resultCode == RESULT_OK) {
             val bitmap = data?.extras?.get("data") as? Bitmap
             if (bitmap != null) recognizePhotoText(bitmap)
             else status.text = "Camera photo receive nahi hui. Dobara try karo."
