@@ -58,6 +58,32 @@ object JarvisMemory {
         return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
     }
 
+
+    @Synchronized
+    fun updateFact(context: Context, index: Int, note: String): Boolean {
+        val clean = note.trim().replace(Regex("\\s+"), " ").take(MAX_FACT_CHARS)
+        if (clean.isBlank()) return false
+        val notes = facts(context).toMutableList()
+        if (index !in notes.indices) return false
+        if (notes.indices.any { it != index && notes[it].equals(clean, ignoreCase = true) }) return false
+        notes[index] = clean
+        val next = JSONArray()
+        notes.forEach { next.put(it) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_FACTS, next.toString()).apply()
+        return true
+    }
+
+    @Synchronized
+    fun deleteFact(context: Context, index: Int): Boolean {
+        val notes = facts(context).toMutableList()
+        if (index !in notes.indices) return false
+        notes.removeAt(index)
+        val next = JSONArray()
+        notes.forEach { next.put(it) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_FACTS, next.toString()).apply()
+        return true
+    }
+
     fun memoryContext(context: Context): String = facts(context).joinToString("\\n") { "- $it" }
 
     @Synchronized
