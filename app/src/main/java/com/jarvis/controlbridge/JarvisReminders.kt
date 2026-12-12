@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.core.app.NotificationCompat
 import java.util.concurrent.atomic.AtomicInteger
 
 object JarvisReminders {
@@ -57,12 +56,17 @@ class ReminderReceiver : BroadcastReceiver() {
         JarvisReminders.createChannel(context)
         val message = JarvisReminders.notificationText(intent)
         if (message.isBlank()) return
-        val notification = NotificationCompat.Builder(context, JarvisReminders.channelId())
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.app.Notification.Builder(context, JarvisReminders.channelId())
+        } else {
+            @Suppress("DEPRECATION")
+            android.app.Notification.Builder(context)
+        }
+        val notification = builder
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("JARVIS Reminder")
             .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(message))
             .setAutoCancel(true)
             .build()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
