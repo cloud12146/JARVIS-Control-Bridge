@@ -34,8 +34,8 @@
     <application
         android:allowBackup="false"
         android:label="JARVIS Control Bridge"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        >
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -59,6 +59,14 @@
         </service>
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <receiver
+            android:name=".ReminderBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".JarvisNotificationService"
