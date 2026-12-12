@@ -141,7 +141,12 @@ class MainActivity : Activity() {
     }
 
     private fun sendPrompt(prompt: String, speakReply: Boolean) {
-        if (prompt.trim().lowercase().replace(Regex("[.!?]"), "") in setOf("jarvis ruko", "hey jarvis ruko", "jarvis stop", "stop speaking", "ruko")) {\n            voice.stopSpeaking()\n            status.text = "Ji, speech stopped."\n            return\n        }\n        if (handlePhoneCommand(prompt)) return
+        if (prompt.trim().lowercase().replace(Regex("[.!?]"), "") in setOf("jarvis ruko", "hey jarvis ruko", "jarvis stop", "stop speaking", "ruko")) {
+            voice.stopSpeaking()
+            status.text = "Ji, speech stopped."
+            return
+        }
+        if (handlePhoneCommand(prompt)) return
         val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
         if (key.isNullOrBlank()) {
             status.text = "Pehle Connect Groq AI securely se API key save karo."
