@@ -9,6 +9,8 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -693,6 +695,63 @@ class MainActivity : Activity() {
         requestPermissions(missing.toTypedArray(), REQUEST_FEATURE)
     }
 
+    private fun readSelectedDocument(uri: Uri) {
+        status.text = "Document locally read ho raha hai..."
+        aiExecutor.execute {
+            try {
+                val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Selected document"
+                val mime = contentResolver.getType(uri).orEmpty()
+                val extracted = when {
+                    mime == "text/plain" || name.endsWith(".txt", true) || name.endsWith(".csv", true) -> {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            val output = StringBuilder()
+                            val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
+                            val buffer = CharArray(4096)
+                            var total = 0
+                            while (true) {
+                                val count = reader.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > 200000) throw IllegalArgumentException("Text file is too large (maximum 200,000 characters).")
+                                output.append(buffer, 0, count)
+                            }
+                            output.toString()
+                        }.orEmpty()
+                    }
+                    mime == "application/pdf" || name.endsWith(".pdf", true) -> {
+                        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            val document = org.apache.pdfbox.pdmodel.PDDocument.load(input)
+                            try {
+                                if (document.numberOfPages > 50) throw IllegalArgumentException("PDF has ${document.numberOfPages} pages. Maximum supported is 50.")
+                                org.apache.pdfbox.text.PDFTextStripper().getText(document).take(20000)
+                            } finally { document.close() }
+                        }.orEmpty()
+                    }
+                    else -> throw IllegalArgumentException("Abhi PDF, TXT aur CSV supported hain. DOCX/XLSX next integration mein aayenge.")
+                }.trim()
+                runOnUiThread {
+                    if (extracted.isBlank()) {
+                        status.text = "Document se readable text nahi mila. Scanned PDF ke liye OCR support alag se chahiye."
+                        return@runOnUiThread
+                    }
+                    val preview = extracted.take(9000)
+                    AlertDialog.Builder(this)
+                        .setTitle("$name — local preview")
+                        .setMessage(preview + if (extracted.length > preview.length) "\\n\\n[Preview truncated; extracted text limit applied.]" else "")
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Ask JARVIS AI") { _, _ ->
+                            sendPrompt("Analyze this user-selected document. Summarize accurately, preserve important figures and tables where present, and say if content is incomplete.\\n\\nDOCUMENT: $name\\n\\nCONTENT:\\n" + extracted.take(18000), false)
+                        }.show()
+                    status.text = "Document locally extracted. AI ko bhejne ke liye button dabao."
+                }
+            } catch (error: Exception) {
+                runOnUiThread { status.text = "Document read error: " + (error.message ?: "unknown error") }
+            }
+        }
+    }
+
     private fun openDocumentPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -727,11 +786,7 @@ class MainActivity : Activity() {
         }
         if (requestCode == REQUEST_DOCUMENT && resultCode == RESULT_OK) {
             val uri: Uri? = data?.data
-            status.text = if (uri != null) {
-                "Document selected. Access is limited to the file you chose."
-            } else {
-                "No document selected."
-            }
+            if (uri != null) readSelectedDocument(uri) else status.text = "No document selected."
         }
     }
 
