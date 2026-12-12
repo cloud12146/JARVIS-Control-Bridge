@@ -46,7 +46,7 @@ object JarvisMemory {
         if (notes.any { it.equals(clean, ignoreCase = true) }) return true
         notes.add(clean)
         val next = JSONArray()
-        notes.takeLast(MAX_FACTS).forEach(next::put)
+        notes.takeLast(MAX_FACTS).forEach { next.put(it) }
         prefs.edit().putString(KEY_FACTS, next.toString()).apply()
         return true
     }
