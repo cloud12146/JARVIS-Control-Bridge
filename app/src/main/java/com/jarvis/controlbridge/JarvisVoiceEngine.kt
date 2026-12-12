@@ -7,10 +7,12 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /**
- * Android-native speech input/output. Recognition is user-started and foreground-only.
+ * Hindi speech engine. Continuous conversation is only active after an explicit user tap
+ * and remains foreground/user-controlled; it never runs as an always-on hotword service.
  */
 class JarvisVoiceEngine(
     context: Context,
@@ -21,6 +23,7 @@ class JarvisVoiceEngine(
     private var tts: TextToSpeech? = TextToSpeech(appContext, this)
     private var recognizer: SpeechRecognizer? = null
     private var ready = false
+    @Volatile private var conversationMode = false
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -28,15 +31,40 @@ class JarvisVoiceEngine(
             ready = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
             tts?.setSpeechRate(0.94f)
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onError(utteranceId: String?) {
+                    if (conversationMode) onStatus("Voice playback failed. Tap stop and try again.")
+                }
+                override fun onDone(utteranceId: String?) {
+                    if (conversationMode && utteranceId == "jarvis_reply") {
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            if (conversationMode) listenInternal()
+                        }, 350)
+                    }
+                }
+            })
             onStatus(if (ready) "Hindi voice ready" else "Hindi voice unavailable; check phone TTS settings")
         } else {
             onStatus("Text-to-speech initialization failed")
         }
     }
 
+    fun startConversation() {
+        conversationMode = true
+        onStatus("JARVIS voice conversation started. Bolo; rokne ke liye Stop dabao.")
+        listenInternal()
+    }
+
     fun listen() {
+        conversationMode = false
+        listenInternal()
+    }
+
+    private fun listenInternal() {
         tts?.stop()
         if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            conversationMode = false
             onStatus("Speech recognition is not available on this phone")
             return
         }
@@ -49,14 +77,23 @@ class JarvisVoiceEngine(
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() = onStatus("Processing voice…")
                 override fun onError(error: Int) {
-                    onStatus("Voice input stopped (code $error). Tap Speak to try again.")
                     stopListening()
+                    if (conversationMode) {
+                        conversationMode = false
+                        onStatus("Voice session paused (code $error). Tap Start voice conversation to resume.")
+                    } else {
+                        onStatus("Voice input stopped (code $error). Tap Speak to try again.")
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     stopListening()
-                    if (phrase.isNotBlank()) onText(phrase) else onStatus("I didn't catch that. Please try again.")
+                    if (phrase.isNotBlank()) onText(phrase)
+                    else {
+                        conversationMode = false
+                        onStatus("I didn't catch that. Please try again.")
+                    }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -77,13 +114,16 @@ class JarvisVoiceEngine(
         if (ready) {
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
         } else {
+            conversationMode = false
             onStatus("Voice is not ready. Check Android Text-to-speech settings.")
         }
     }
 
     fun stopSpeaking() {
+        conversationMode = false
         tts?.stop()
-        onStatus("Speech stopped")
+        stopListening()
+        onStatus("JARVIS voice conversation stopped")
     }
 
     fun stopListening() {
@@ -93,6 +133,7 @@ class JarvisVoiceEngine(
     }
 
     fun shutdown() {
+        conversationMode = false
         stopListening()
         tts?.stop()
         tts?.shutdown()
