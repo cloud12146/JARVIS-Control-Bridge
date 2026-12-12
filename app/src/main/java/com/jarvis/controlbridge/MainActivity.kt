@@ -1,7 +1,11 @@
 package com.jarvis.controlbridge
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -25,58 +29,128 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 36, 28, 36)
+            setPadding(28, 24, 28, 24)
         }
         val title = TextView(this).apply {
-            text = "JARVIS Control Bridge"
-            textSize = 26f
+            text = "JARVIS"
+            textSize = 30f
             gravity = Gravity.CENTER
         }
-        val info = TextView(this).apply {
-            text = "Pairing token (keep private):"
+        val subtitle = TextView(this).apply {
+            text = "Your personal phone assistant"
             textSize = 15f
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 8)
+            setPadding(0, 4, 0, 16)
         }
         val tokenView = TextView(this).apply {
-            text = token
-            textSize = 18f
+            text = "Local pairing token (keep private):\\n$token"
+            textSize = 13f
             gravity = Gravity.CENTER
             setTextIsSelectable(true)
-            setPadding(8, 12, 8, 12)
+            setPadding(8, 8, 8, 8)
         }
         status = TextView(this).apply {
-            text = "Bridge stopped. Accessibility permission is required for screen actions."
+            text = "Ready. Grant only the permissions you want JARVIS to use."
             textSize = 14f
             gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 16)
+            setPadding(0, 12, 0, 12)
         }
-        val accessibility = Button(this).apply {
-            text = "Enable screen-control permission"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-        val start = Button(this).apply {
-            text = "Start secure local bridge"
-            setOnClickListener {
-                startForegroundService(Intent(this@MainActivity, BridgeForegroundService::class.java))
-                status.text = "Bridge starting on 127.0.0.1:${BridgeServer.PORT}. Keep token private."
-            }
-        }
-        val stop = Button(this).apply {
-            text = "Stop bridge"
-            setOnClickListener {
-                stopService(Intent(this@MainActivity, BridgeForegroundService::class.java))
-                status.text = "Bridge stopped."
-            }
-        }
+
         layout.addView(title)
-        layout.addView(info)
+        layout.addView(subtitle)
         layout.addView(tokenView)
         layout.addView(status)
-        layout.addView(accessibility)
-        layout.addView(start)
-        layout.addView(stop)
+        layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
+        layout.addView(actionButton("Enable contacts") { requestFeaturePermissions(arrayOf(Manifest.permission.READ_CONTACTS), "Contacts") })
+        layout.addView(actionButton("Enable photos and videos") { requestFeaturePermissions(mediaPermissions(), "Photos and videos") })
+        layout.addView(actionButton("Choose documents") { openDocumentPicker() })
+        layout.addView(actionButton("Enable screen-control accessibility") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        layout.addView(actionButton("Start secure local bridge") {
+            startForegroundService(Intent(this, BridgeForegroundService::class.java))
+            status.text = "Bridge starting on localhost port " + BridgeServer.PORT + ". Keep token private."
+        })
+        layout.addView(actionButton("Stop bridge") {
+            stopService(Intent(this, BridgeForegroundService::class.java))
+            status.text = "Bridge stopped."
+        })
         setContentView(layout)
+    }
+
+    private fun actionButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            setOnClickListener { action() }
+        }
+
+    private fun mediaPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
+        Build.VERSION.SDK_INT >= 33 -> arrayOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO
+        )
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+    private fun requestFeaturePermissions(permissions: Array<String>, feature: String) {
+        val missing = permissions.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            status.text = "$feature permission is already granted."
+            return
+        }
+        requestPermissions(missing.toTypedArray(), REQUEST_FEATURE)
+    }
+
+    private fun openDocumentPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/pdf",
+                "text/plain",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "image/*"
+            ))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_DOCUMENT)
+    }
+
+    @Deprecated("Uses the platform activity result callback for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_DOCUMENT && resultCode == RESULT_OK) {
+            val uri: Uri? = data?.data
+            status.text = if (uri != null) {
+                "Document selected. Access is limited to the file you chose."
+            } else {
+                "No document selected."
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_FEATURE) {
+            val granted = grantResults.count { it == PackageManager.PERMISSION_GRANTED }
+            status.text = if (granted == grantResults.size && granted > 0) {
+                "Permission granted. Feature access is ready."
+            } else {
+                "Some permissions were denied. JARVIS will keep those features disabled."
+            }
+        }
     }
 
     private fun newPairingToken(): String {
@@ -88,5 +162,7 @@ class MainActivity : Activity() {
     companion object {
         const val PREFS = "jarvis_bridge_private"
         const val TOKEN_KEY = "pairing_token"
+        private const val REQUEST_FEATURE = 4101
+        private const val REQUEST_DOCUMENT = 4102
     }
 }
