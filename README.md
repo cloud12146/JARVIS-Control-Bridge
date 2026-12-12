@@ -1,55 +1,57 @@
 # JARVIS Control Bridge
 
-Native Android assistant companion for the JARVIS project.
+Native Android companion for the JARVIS personal-assistant project.
 
-## Implemented in the current codebase
+## Current capabilities
 
-- Groq chat completion client using `openai/gpt-oss-20b`.
-- Recent on-device conversation history (up to 20 messages) plus up to 30 explicit user-approved memory notes in private app storage; notes can be reviewed and cleared in the app.
-- Groq API key encrypted with AES-GCM; encryption key is held in Android Keystore.
-- Android-native Hindi speech recognition and Hindi text-to-speech, including a user-started continuous voice conversation that listens after each spoken reply while the app remains active. It is not an always-on wake word or background listener.
-- Speech stop control through the app and recognized stop phrases while listening.
-- Holographic animated core UI.
-- Deterministic English/Hinglish/Hindi command parser for supported app launches, Back, Home, visible-text click, and focused-field text entry.
-- Click and text-entry actions require a confirmation dialog. Typing does not press Send.
-- Supported app launch allowlist: WhatsApp, Instagram, YouTube, Chrome, Google, Maps, Facebook, Telegram, Play Store, Gmail, Spotify, and Settings.
-- Permission-gated contact lookup; call opens the system dialer after confirmation; SMS opens a prefilled system composer and is not silently sent.
-- User-enabled Accessibility Service for back/home, tap, swipe, visible-text click, and focused-field typing.
-- Local HTTP bridge bound exclusively to `127.0.0.1:8765`, protected by a random 192-bit bearer token.
-- Local reminders through Android AlarmManager; scheduled reminders are persisted and restored after device reboot. Delivery can be delayed by Android/OEM battery policy.
-- Optional notification listener storing the latest 30 notification title/text snippets locally. It does not automatically upload them to Groq.
-- Runtime permission controls for microphone, contacts, photos/videos, and notifications.
-- System document picker for user-selected files. File parsing is not implemented yet.
+- Groq chat using openai/gpt-oss-20b; the user enters the API key inside the app.
+- API key encrypted with AES-GCM; encryption key stored in Android Keystore.
+- Hindi/English speech recognition and device text-to-speech.
+- User-started continuous foreground voice conversation with a visible stop control. No always-on wake word or background microphone.
+- Animated holographic JARVIS core.
+- On-device conversation history and explicit user-approved saved memory notes, with review and clear controls.
+- Deterministic English/Hinglish/Hindi command parser for allowlisted app launches, Back, Home, visible-text click, and focused-field text entry.
+- Multi-step command preview, confirmation before every step, stop-on-cancel/failure, and local action history. Maximum five steps.
+- Screen text understanding on explicit request, with preview and confirmation before sending extracted text to Groq.
+- Hindi (Devanagari) and English (Latin) OCR for user-selected images; OCR output stays on-device until the user chooses to send it to AI.
+- Camera-app thumbnail OCR; full-resolution OCR is available through the system photo picker.
+- Permission-gated contact lookup. Calling opens the system dialer after confirmation; it never places a call automatically. SMS opens a prefilled composer and is never silently sent.
+- Local reminders persisted across reboot; Android/OEM battery policies may delay delivery.
+- Optional notification listener with a local digest of recent notifications; no automatic notification upload to Groq.
+- User-selected document picker for PDF, TXT, DOCX, XLSX and images. Selection is implemented; document parsing is not.
+- Optional local HTTP bridge bound only to 127.0.0.1:8765, protected by a random 192-bit bearer token.
 
-## Security and platform limits
+## Setup
 
-- The local bridge is not exposed to Wi-Fi, LAN, or the public internet.
-- Keep the pairing token private.
-- Accessibility and notification access must be explicitly enabled by the user in Android settings.
-- Calls, SMS sending, payments, purchases, and protected settings are not silently executed.
-- Groq chat sends the prompt, recent conversation context, and explicit saved memory notes to Groq over HTTPS. Review/clear saved notes before sharing the device. Do not send passwords, OTPs, or highly sensitive information.\n- JARVIS does not auto-answer incoming calls; call handling remains under the user's control.
-- Android restrictions and OEM battery management can affect background operation.
+1. Build the debug APK from the GitHub Actions workflow.
+2. Install it on the Android phone and open JARVIS.
+3. Tap Connect Groq AI securely and enter your own Groq API key on the phone. Never paste the key into GitHub, chat, or source files.
+4. Grant microphone, notification, contacts, media, and Accessibility permissions only when you want the corresponding feature.
+5. Test voice, reminders, OCR, screen understanding, and app actions individually.
+6. Keep the existing Termux ~/JARVIS-AI project and its .env unchanged until the native app has been installed and verified on the phone.
 
-## Current development phase
+## Security and privacy
 
-The deterministic command engine is the first command-execution layer. It handles only explicit supported commands; unmatched requests are sent to Groq as ordinary questions. It does not yet use AI function/tool calling to plan multi-step actions.
+- The local bridge is not exposed to Wi-Fi, LAN, or the public internet. Keep its pairing token private.
+- Accessibility access is user-enabled. Screen text is captured only on an explicit user request; no accessibility events are passively stored or uploaded.
+- Notification access is optional. Notification snippets are stored locally and are not automatically sent to Groq.
+- OCR runs on-device. Extracted text is sent to Groq only after the user taps the send/ask button.
+- Groq receives the prompt, recent conversation context, and saved memory notes over HTTPS. Do not send passwords, OTPs, or highly sensitive information.
+- Calls, SMS sending, payments, purchases, and protected settings are not silently executed. JARVIS does not auto-answer incoming calls.
+- Android and OEM background restrictions can affect voice, reminders, and service availability.
 
-## Not yet implemented
+## Known limitations — not yet implemented
 
-- Always-on wake word / hands-free background listening (the new continuous voice mode is user-started and foreground-only).
-- True interruption detection while the assistant is speaking without an active listening session.
-- Camera vision, screen capture/understanding, OCR, and visual grounding.
-- AI tool/function calling and safe multi-step task planning.
-- PDF, DOCX, XLSX, CSV, and image document parsing.
-- Calendar integration, call-log access, and broader device integrations.
-- Persistent reminder restore after device reboot.
-- Streaming chat UI and a full chat-workspace interface.
-- Automated emulator and physical-device tests.
+- Always-on wake word and background hands-free listening.
+- Reliable interruption/barge-in while JARVIS is speaking.
+- Full camera vision/image understanding; current photo feature is OCR, not visual reasoning.
+- PDF/DOCX/XLSX/CSV document content extraction and analysis.
+- Calendar integration, call-log access, and broader system integrations.
+- Full streaming chat workspace and persistent chat UI.
+- Automated emulator tests and physical-device validation.
 
-## Build and tests
+## Build and verification
 
-GitHub Actions runs `gradle testDebugUnitTest`, then `gradle assembleDebug`, and uploads the debug APK artifact. A green CI build verifies compilation and the included unit tests; it does not prove the app works on a physical phone.
+GitHub Actions runs gradle testDebugUnitTest, then gradle assembleDebug, and uploads a debug APK artifact. A green CI run confirms that the included unit tests pass and the APK compiles. It does not prove that every feature works on a physical OnePlus device. Physical-device validation is still required before treating the app as production-ready.
 
-## Existing Termux assistant
-
-The existing `~/JARVIS-AI` project and its `.env` are separate and must remain untouched until the native app has been installed, tested, and its Groq connection verified on the phone.
+See FINAL_RELEASE_CHECKLIST.md for the one-time installation and verification sequence.
