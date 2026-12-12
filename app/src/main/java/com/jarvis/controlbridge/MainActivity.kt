@@ -83,6 +83,11 @@ class MainActivity : Activity() {
         layout.addView(actionButton("Jarvis Ruko — stop voice") { voice.stopSpeaking() })
         layout.addView(actionButton("Connect Groq AI securely") { configureGroqKey() })
         layout.addView(actionButton("Chat with JARVIS") { askJarvis() })
+        layout.addView(actionButton("Set a JARVIS reminder") { createReminder() })
+        layout.addView(actionButton("Enable notification insights") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        layout.addView(actionButton("Review local notification digest") { showNotificationDigest() })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable contacts") { requestFeaturePermissions(arrayOf(Manifest.permission.READ_CONTACTS), "Contacts") })
@@ -225,6 +230,51 @@ class MainActivity : Activity() {
             .setNegativeButton("Cancel", null)
             .show()
         return true
+    }
+
+    private fun createReminder() {
+        val field = EditText(this).apply {
+            hint = "Minutes | Reminder (e.g. 15 | Call the client)"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(false)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("New JARVIS reminder")
+            .setMessage("Reminder 1 minute se 7 din ke beech set hoga.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Set reminder") { _, _ ->
+                val raw = field.text.toString().trim()
+                val split = raw.split("|", limit = 2)
+                val minutes = split.firstOrNull()?.trim()?.toIntOrNull()
+                val message = split.getOrNull(1)?.trim().orEmpty()
+                val ok = minutes != null && JarvisReminders.schedule(this, minutes, message)
+                status.text = if (ok) "Reminder set: $message" else "Format sahi nahi. Example: 15 | Call the client"
+            }
+            .show()
+    }
+
+    private fun showNotificationDigest() {
+        val prefs = getSharedPreferences("jarvis_notification_digest", MODE_PRIVATE)
+        val raw = prefs.getString("items", "[]").orEmpty()
+        val items = runCatching { org.json.JSONArray(raw) }.getOrNull()
+        if (items == null || items.length() == 0) {
+            status.text = "Abhi koi notification digest available nahi hai. Pehle notification access enable karo."
+            return
+        }
+        val lines = mutableListOf<String>()
+        for (i in maxOf(0, items.length() - 10) until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val title = item.optString("title")
+            val body = item.optString("text")
+            lines.add(listOf(title, body).filter { it.isNotBlank() }.joinToString("\n"))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Recent notifications — on this phone")
+            .setMessage(lines.asReversed().joinToString("\n\n"))
+            .setPositiveButton("Close", null)
+            .setNeutralButton("Clear digest") { _, _ -> prefs.edit().remove("items").apply(); status.text = "Local notification digest cleared." }
+            .show()
     }
 
     private fun confirmClearMemory() {
