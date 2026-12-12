@@ -24,3 +24,5 @@ android {
         jvmTarget = '17'
     }
 }
+
+dependencies {\n    testImplementation 'junit:junit:4.13.2'\n}\n
