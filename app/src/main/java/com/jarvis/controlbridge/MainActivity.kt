@@ -26,6 +26,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
@@ -120,7 +122,7 @@ class MainActivity : Activity() {
         layout.addView(actionButton("Understand current screen") { showScreenUnderstanding() })
         layout.addView(actionButton("JARVIS Smart Brain — screen + context") { askWithBrainContext() })
         layout.addView(actionButton("Camera — read text in a photo") { captureCameraPhoto() })
-        layout.addView(actionButton("Choose full-resolution photo (Hindi + English OCR)") { choosePhotoForOcr() })
+        layout.addView(actionButton("Visual Brain — photo + objects + Hindi/English text") { choosePhotoForOcr() })
         layout.addView(actionButton("Start secure local bridge") {
             startForegroundService(Intent(this, BridgeForegroundService::class.java))
             status.text = "Bridge starting on localhost port " + BridgeServer.PORT + ". Keep token private."
@@ -156,33 +158,44 @@ class MainActivity : Activity() {
     }
 
     private fun recognizeImage(image: InputImage) {
-        status.text = "Hindi + English text phone par hi read ho raha hai..."
+        status.text = "Visual Brain: objects aur Hindi/English text phone par analyze ho rahe hain..."
         val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
         val results = java.util.Collections.synchronizedList(mutableListOf<String>())
-        val remaining = AtomicInteger(2)
+        val remaining = AtomicInteger(3)
         fun finishOne() {
             if (remaining.decrementAndGet() != 0) return
             latin.close()
             devanagari.close()
-            val extracted = results.joinToString("\\n\\n").trim().take(10000)
+            labeler.close()
+            val extracted = results.joinToString("\n\n").trim().take(14000)
             runOnUiThread {
-                if (extracted.isBlank()) { status.text = "Photo mein readable Hindi/English text nahi mila."; return@runOnUiThread }
-                AlertDialog.Builder(this).setTitle("Photo OCR — private preview").setMessage(extracted)
-                    .setNegativeButton("Close", null)
-                    .setPositiveButton("Ask JARVIS AI") { _, _ ->
-                        sendPrompt("Explain this text read from my photo. Reply in my language. Do not claim to perform actions.\\n\\nPHOTO TEXT:\\n" + extracted, false)
-                    }.show()
-                status.text = "OCR complete. Text AI ko bhejne se pehle tumhari permission li gayi."
+                if (extracted.isBlank()) {
+                    status.text = "Photo se readable text ya recognizable objects nahi mile. Clear photo try karo."
+                    return@runOnUiThread
+                }
+                status.text = "Visual Brain analysis complete. JARVIS AI ko photo ka analysis bhej raha hai..."
+                sendPrompt(
+                    "You are JARVIS Visual Brain. Analyze this user-selected photo using the on-device detections and OCR below. Explain likely objects, scene, visible text, and useful observations in the user's language. Clearly distinguish detected labels from uncertain guesses; do not claim details that are not present. Do not claim to perform actions.\n\nON-DEVICE PHOTO ANALYSIS:\n" + extracted,
+                    false
+                )
             }
         }
         latin.process(image).addOnSuccessListener { result ->
-            if (result.text.isNotBlank()) results.add("ENGLISH / LATIN:\\n" + result.text)
+            if (result.text.isNotBlank()) results.add("ENGLISH / LATIN TEXT:\n" + result.text)
         }.addOnCompleteListener { finishOne() }
         devanagari.process(image).addOnSuccessListener { result ->
-            if (result.text.isNotBlank()) results.add("HINDI / DEVANAGARI:\\n" + result.text)
+            if (result.text.isNotBlank()) results.add("HINDI / DEVANAGARI TEXT:\n" + result.text)
+        }.addOnCompleteListener { finishOne() }
+        labeler.process(image).addOnSuccessListener { labels ->
+            val summary = labels.sortedByDescending { it.confidence }.take(10).joinToString("\n") {
+                "- " + it.text + " (" + String.format(java.util.Locale.US, "%.0f", it.confidence * 100f) + "% confidence)"
+            }
+            if (summary.isNotBlank()) results.add("OBJECT / SCENE LABELS (on-device ML; confidence scores):\n" + summary)
         }.addOnCompleteListener { finishOne() }
     }
+
     private fun askWithBrainContext() {
         val questionField = EditText(this).apply {
             hint = "Screen ko samajhkar kya help chahiye?"
