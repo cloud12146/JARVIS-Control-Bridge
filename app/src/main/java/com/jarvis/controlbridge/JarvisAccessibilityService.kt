@@ -56,6 +56,29 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Reads visible accessibility text only when the user explicitly requests a screen summary. */
+    fun captureVisibleText(maxChars: Int = 2500): String {
+        val root = rootInActiveWindow ?: return "No active screen is available."
+        return try {
+            val output = linkedSetOf<String>()
+            var visited = 0
+            fun walk(node: AccessibilityNodeInfo?) {
+                if (node == null || visited >= 100 || output.sumOf { it.length } >= maxChars) return
+                visited++
+                if (node.isVisibleToUser) {
+                    val value = (node.text?.toString() ?: node.contentDescription?.toString())
+                        ?.trim()?.replace(Regex("\\\\s+"), " ")
+                    if (!value.isNullOrBlank() && value.length <= 300) output.add(value)
+                }
+                for (i in 0 until node.childCount) walk(node.getChild(i))
+            }
+            walk(root)
+            output.joinToString("\\n").take(maxChars).ifBlank { "No readable text found on this screen." }
+        } finally {
+            root.recycle()
+        }
+    }
+
     fun typeIntoFocusedField(value: String): Boolean {
         if (value.length > 2000) return false
         val root = rootInActiveWindow ?: return false
