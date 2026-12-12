@@ -96,6 +96,7 @@ class MainActivity : Activity() {
         })
         layout.addView(actionButton("Jarvis Ruko — stop voice") { voice.stopSpeaking() })
         layout.addView(actionButton("Choose Hindi voice") { chooseHindiVoice() })
+        layout.addView(actionButton("Voice input language — Hindi / English") { chooseVoiceLanguage() })
         layout.addView(actionButton("Connect Groq AI securely") { configureGroqKey() })
         layout.addView(actionButton("Chat with JARVIS") { askJarvis() })
         layout.addView(actionButton("Set a JARVIS reminder") { createReminder() })
@@ -393,6 +394,20 @@ class MainActivity : Activity() {
             .show()
     }
 
+
+    private fun chooseVoiceLanguage() {
+        val choices = arrayOf("Hindi (India)", "English (India)")
+        val current = if (voice.currentRecognitionLanguage() == "hi-IN") 0 else 1
+        AlertDialog.Builder(this)
+            .setTitle("JARVIS voice input language")
+            .setSingleChoiceItems(choices, current) { dialog, which ->
+                val tag = if (which == 0) "hi-IN" else "en-IN"
+                voice.setRecognitionLanguage(tag)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
     private fun chooseHindiVoice() {
         val voices = voice.availableHindiVoices()

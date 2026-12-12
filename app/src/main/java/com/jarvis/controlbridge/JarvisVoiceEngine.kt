@@ -25,6 +25,9 @@ class JarvisVoiceEngine(
     private var recognizer: SpeechRecognizer? = null
     private var ready = false
     @Volatile private var conversationMode = false
+    private var recognitionLanguage = appContext.getSharedPreferences("jarvis_voice", Context.MODE_PRIVATE).getString("recognition_language", "hi-IN") ?: "hi-IN"
+    private var retryCount = 0
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -60,6 +63,7 @@ class JarvisVoiceEngine(
 
     fun startConversation() {
         conversationMode = true
+        retryCount = 0
         onStatus("JARVIS voice conversation started. Bolo; rokne ke liye Stop dabao.")
         listenInternal()
     }
@@ -86,7 +90,14 @@ class JarvisVoiceEngine(
                 override fun onEndOfSpeech() = onStatus("Processing voice…")
                 override fun onError(error: Int) {
                     stopListening()
-                    if (conversationMode) {
+                    val retryable = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                        error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                        error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                    if (conversationMode && retryable && retryCount < 2) {
+                        retryCount++
+                        onStatus("Awaaz clear nahi mili. Dobara sun raha hoon…")
+                        handler.postDelayed({ if (conversationMode) listenInternal() }, 650)
+                    } else if (conversationMode) {
                         conversationMode = false
                         onStatus("Voice session paused (code $error). Tap Start voice conversation to resume.")
                     } else {
@@ -97,8 +108,13 @@ class JarvisVoiceEngine(
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     stopListening()
-                    if (phrase.isNotBlank()) onText(phrase)
-                    else {
+                    if (phrase.isNotBlank()) {
+                        retryCount = 0
+                        onText(phrase)
+                    } else if (conversationMode && retryCount < 2) {
+                        retryCount++
+                        handler.postDelayed({ if (conversationMode) listenInternal() }, 500)
+                    } else {
                         conversationMode = false
                         onStatus("I didn't catch that. Please try again.")
                     }
@@ -108,8 +124,8 @@ class JarvisVoiceEngine(
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, recognitionLanguage)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
@@ -117,6 +133,18 @@ class JarvisVoiceEngine(
         }
     }
 
+
+    fun currentRecognitionLanguage(): String = recognitionLanguage
+
+    /** Switch speech recognition language and remember it on this phone. */
+    fun setRecognitionLanguage(languageTag: String): Boolean {
+        if (languageTag !in setOf("hi-IN", "en-IN")) return false
+        recognitionLanguage = languageTag
+        appContext.getSharedPreferences("jarvis_voice", Context.MODE_PRIVATE)
+            .edit().putString("recognition_language", languageTag).apply()
+        onStatus(if (languageTag == "hi-IN") "Voice input language: Hindi" else "Voice input language: English (India)")
+        return true
+    }
 
     /** Installed Hindi voices exposed by the Android TTS engine on this phone. */
     fun availableHindiVoices(): List<Voice> =
@@ -152,6 +180,8 @@ class JarvisVoiceEngine(
 
     fun stopSpeaking() {
         conversationMode = false
+        retryCount = 0
+        handler.removeCallbacksAndMessages(null)
         tts?.stop()
         stopListening()
         onStatus("JARVIS voice conversation stopped")
