@@ -1,34 +1,42 @@
 # JARVIS Control Bridge
 
-Android companion for the existing Termux-based JARVIS assistant.
+Native Android companion for the JARVIS assistant, with a local-only screen-control bridge and an initial native Groq chat connection.
 
-## Project boundary
-- The existing `~/JARVIS-AI` project, Groq API integration, and Edge TTS voices remain separate and unchanged.
-- This Android app supplies an explicitly user-enabled Accessibility Service and a local command bridge.
-- No screen content or accessibility events are recorded or uploaded.
+## Current implemented features
+- User-enabled Accessibility Service for back/home, tap, swipe, visible-text click, focused-field typing, and allowlisted app launching.
+- Local HTTP bridge bound only to `127.0.0.1:8765`, protected by a random 192-bit bearer token.
+- Runtime permission controls for microphone, contacts, and photos/videos.
+- System document picker for user-selected files (the selected document is not yet parsed or uploaded).
+- Permission-gated contact lookup helper and safe dialer/SMS composer helpers. These helpers are not yet wired into the chat command flow.
+- Native one-message Groq chat screen using `openai/gpt-oss-20b`.
+- Groq API key encrypted locally using AES-GCM with a key held in Android Keystore. The key is not committed to the repository.
+- Debug APK is built by GitHub Actions.
 
 ## Security model
-- The command server binds only to `127.0.0.1:8765`; it is not exposed to Wi-Fi, LAN, or the internet.
-- Every command requires the random 192-bit Bearer pairing token displayed in the app.
-- Only allowlisted actions and app package names are accepted.
-- The token must remain private. Do not paste it into GitHub, chats, or public files.
-- Typing text only enters the currently focused field; it does not press Send.
-- Sending messages, deleting files, payments, purchases, and sensitive settings are intentionally not implemented as automatic actions. The JARVIS client must ask for explicit confirmation before any such action.
+- Bridge binds exclusively to loopback; it is not exposed to Wi-Fi, LAN, or the internet.
+- Every bridge command requires the random bearer token shown in the app. Keep it private.
+- The bridge accepts a fixed set of actions and app package names.
+- No accessibility events or screen content are uploaded by the bridge.
+- Typing only enters the currently focused field; it does not press Send.
+- Dialer and SMS helpers open system composers; they do not silently place calls or send messages.
 - Android permission prompts and protected settings cannot be bypassed.
+- Groq chat sends the user prompt to Groq over HTTPS. Do not enter passwords, OTPs, or other highly sensitive information into cloud AI chat.
 
-## Current bridge actions
-- `status`, `back`, `home`
-- `tap`, `swipe`, `click_text`, `type_text`
-- `launch_app` for a fixed allowlist (WhatsApp, Instagram, YouTube, Chrome, Maps, Facebook, Telegram, Play Store, Gmail, Spotify, Settings)
+## Build and verification
+- GitHub Actions workflow: `.github/workflows/build-apk.yml`.
+- Latest verified build: run #20, commit `51a0de321a264a56a7f30a5593bb22b11e78c142`.
+- Result: `gradle assembleDebug` passed and the debug APK artifact uploaded successfully.
+- This workflow currently performs a compile/package build only. It does not run unit tests, emulator tests, or physical-device tests.
+- APK artifact: `jarvis-control-bridge-debug` (834,357 bytes; GitHub Actions artifact).
 
-## Termux client module
-The standalone client is in `termux/bridge_client.py`. Copy it into `~/JARVIS-AI/bridge_client.py` only after reviewing it. Set `JARVIS_BRIDGE_TOKEN` in your private Termux environment, then run it to check bridge status. Do not modify the existing voice assistant until its current source has been reviewed.
+## Not yet implemented / not yet device-tested
+- Continuous conversation history and streaming responses.
+- Native speech recognition, speech synthesis, wake word, and interrupt phrase “Jarvis Ruko”.
+- Contact lookup and phone actions connected to natural-language AI commands.
+- Parsing selected PDFs, Word, Excel, and image files.
+- Notification listener, call-log access, and deeper device integrations.
+- Full testing on the OnePlus Nord 3 Lite / Android 15, including Groq API-key entry and live network requests.
+- Always-listening wake-word operation is subject to Android foreground microphone and battery restrictions.
 
-## Important limitations / next phases
-- This is not yet an always-listening wake-word engine. Screen-off microphone access is constrained by Android; a user-started microphone foreground service, visible notification, runtime permission, and battery testing are needed.
-- “Jarvis Ruko” speech interruption must be wired into the existing Edge TTS playback loop after reviewing the current Termux voice assistant source.
-- Calls, SMS, notification reading/replies, file operations, and settings changes require separate permissions and explicit user confirmation. They are not enabled by this starter bridge.
-- Accessibility actions depend on the user manually enabling the service in Android Settings.
-
-## Build
-GitHub Actions builds a debug APK on pushes to `main` or via **Actions → Build JARVIS Bridge APK → Run workflow**. The APK is a test build, not a completed JARVIS assistant.
+## Existing Termux assistant
+The existing `~/JARVIS-AI` project and its `.env` remain separate and unchanged. Do not delete the old project or its Groq key until native migration and device testing are complete.
