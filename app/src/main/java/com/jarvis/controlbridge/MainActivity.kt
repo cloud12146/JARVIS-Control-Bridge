@@ -141,6 +141,7 @@ class MainActivity : Activity() {
     }
 
     private fun sendPrompt(prompt: String, speakReply: Boolean) {
+        if (handlePhoneCommand(prompt)) return
         val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
         if (key.isNullOrBlank()) {
             status.text = "Pehle Connect Groq AI securely se API key save karo."
@@ -170,6 +171,55 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = "AI error: " + (e.message ?: "Request failed") }
             }
         }
+    }
+
+    private fun handlePhoneCommand(prompt: String): Boolean {
+        val callMatch = Regex("(?i)^(?:call|phone|dial)\\s+(.+)$").matchEntire(prompt.trim())
+        val smsMatch = Regex("(?i)^(?:sms|text|message)\\s+([^:]{1,80}):\\s*(.+)$").matchEntire(prompt.trim())
+        if (callMatch == null && smsMatch == null) return false
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestFeaturePermissions(arrayOf(Manifest.permission.READ_CONTACTS), "Contacts")
+            status.text = "Contacts permission chahiye. Permission dene ke baad command dobara bolo."
+            return true
+        }
+        val name = (callMatch?.groupValues?.get(1) ?: smsMatch?.groupValues?.get(1))?.trim().orEmpty()
+        val matches = runCatching { PhoneActions.findContacts(this, name) }.getOrElse {
+            status.text = "Contact search failed: " + (it.message ?: "unknown error")
+            return true
+        }
+        if (matches.isEmpty()) {
+            status.text = "Is naam ka contact nahi mila: $name"
+            return true
+        }
+        fun choose(match: PhoneActions.ContactMatch) {
+            if (callMatch != null) {
+                AlertDialog.Builder(this)
+                    .setTitle("Confirm call")
+                    .setMessage("Dial " + match.name + " at " + match.phone + "? JARVIS will open the phone dialer; it will not place the call automatically.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Open dialer") { _, _ ->
+                        runCatching { PhoneActions.openDialer(this, match.phone) }
+                            .onFailure { status.text = "Could not open dialer: " + (it.message ?: "error") }
+                    }.show()
+            } else {
+                val message = smsMatch!!.groupValues[2].trim()
+                AlertDialog.Builder(this)
+                    .setTitle("Confirm message draft")
+                    .setMessage("Open SMS composer for " + match.name + " with this message?\n\n" + message + "\n\nNothing will be sent until you press Send in your messaging app.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Open SMS") { _, _ ->
+                        runCatching { PhoneActions.openSmsComposer(this, match.phone, message) }
+                            .onFailure { status.text = "Could not open SMS composer: " + (it.message ?: "error") }
+                    }.show()
+            }
+        }
+        if (matches.size == 1) choose(matches.first())
+        else AlertDialog.Builder(this)
+            .setTitle("Choose contact")
+            .setItems(matches.map { it.name + " — " + it.phone }.toTypedArray()) { _, which -> choose(matches[which]) }
+            .setNegativeButton("Cancel", null)
+            .show()
+        return true
     }
 
     private fun confirmClearMemory() {
