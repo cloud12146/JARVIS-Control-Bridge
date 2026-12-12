@@ -90,6 +90,7 @@ class MainActivity : Activity() {
         layout.addView(actionButton("Review local notification digest") { showNotificationDigest() })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
+        layout.addView(actionButton("Enable reminder notifications") { requestFeaturePermissions(notificationPermissions(), "Notifications") })
         layout.addView(actionButton("Enable contacts") { requestFeaturePermissions(arrayOf(Manifest.permission.READ_CONTACTS), "Contacts") })
         layout.addView(actionButton("Enable photos and videos") { requestFeaturePermissions(mediaPermissions(), "Photos and videos") })
         layout.addView(actionButton("Choose documents") { openDocumentPicker() })
@@ -296,6 +297,8 @@ class MainActivity : Activity() {
             backgroundTintList = ColorStateList.valueOf(Color.rgb(18, 91, 132))
             setOnClickListener { action() }
         }
+
+    private fun notificationPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
 
     private fun mediaPermissions(): Array<String> = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(
