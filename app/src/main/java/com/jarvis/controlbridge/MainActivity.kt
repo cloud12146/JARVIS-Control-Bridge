@@ -2,6 +2,8 @@ package com.jarvis.controlbridge
 
 import android.Manifest
 import android.app.Activity
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -34,22 +36,27 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 24, 28, 24)
+            setPadding(28, 18, 28, 18)
+            setBackgroundColor(Color.rgb(7, 19, 33))
         }
         val title = TextView(this).apply {
             text = "JARVIS"
-            textSize = 30f
+            textSize = 32f
+            setTextColor(Color.rgb(137, 239, 255))
+            letterSpacing = 0.18f
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
             text = "Your personal phone assistant"
-            textSize = 15f
+            textSize = 14f
+            setTextColor(Color.rgb(170, 205, 222))
             gravity = Gravity.CENTER
             setPadding(0, 4, 0, 16)
         }
         val tokenView = TextView(this).apply {
             text = "Local pairing token (keep private):\\n$token"
-            textSize = 13f
+            textSize = 12f
+            setTextColor(Color.rgb(150, 184, 204))
             gravity = Gravity.CENTER
             setTextIsSelectable(true)
             setPadding(8, 8, 8, 8)
@@ -57,10 +64,12 @@ class MainActivity : Activity() {
         status = TextView(this).apply {
             text = "Ready. Grant only the permissions you want JARVIS to use."
             textSize = 14f
+            setTextColor(Color.rgb(112, 229, 255))
             gravity = Gravity.CENTER
             setPadding(0, 12, 0, 12)
         }
 
+        layout.addView(JarvisCoreView(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)))
         layout.addView(title)
         layout.addView(subtitle)
         layout.addView(tokenView)
@@ -171,6 +180,8 @@ class MainActivity : Activity() {
     private fun actionButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
+            setTextColor(Color.WHITE)
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(18, 91, 132))
             setOnClickListener { action() }
         }
 
@@ -243,7 +254,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun newPairingToken(): String {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n\n    private fun newPairingToken(): String {
         val bytes = ByteArray(24)
         SecureRandom().nextBytes(bytes)
         return bytes.joinToString("") { "%02x".format(it) }
