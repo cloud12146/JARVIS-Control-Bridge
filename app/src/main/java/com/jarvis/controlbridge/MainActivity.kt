@@ -336,12 +336,18 @@ class MainActivity : Activity() {
 
     private fun showSavedMemories() {
         val notes = JarvisMemory.facts(this)
-        val message = if (notes.isEmpty()) "Abhi koi saved memory note nahi hai.\\n\\nBolo: 'Yaad rakhna: mujhe short Hindi replies pasand hain.'"
-            else notes.mapIndexed { index, note -> "${index + 1}. $note" }.joinToString("\\n")
+        if (notes.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("JARVIS saved memories — on this phone")
+                .setMessage("Abhi koi saved memory note nahi hai.\n\nBolo: 'Yaad rakhna: mujhe short Hindi replies pasand hain.'")
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+        val labels = notes.mapIndexed { index, note -> "\${index + 1}. $note" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("JARVIS saved memories — on this phone")
-            .setMessage(message)
-            .setPositiveButton("Close", null)
+            .setTitle("Saved memories — tap one to edit")
+            .setItems(labels) { _, which -> editSavedMemory(which, notes[which]) }
             .setNeutralButton("Clear all") { _, _ ->
                 AlertDialog.Builder(this)
                     .setTitle("Clear saved memories?")
@@ -351,7 +357,36 @@ class MainActivity : Activity() {
                         JarvisMemory.clear(this)
                         status.text = "JARVIS memory cleared."
                     }.show()
-            }.show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun editSavedMemory(index: Int, existing: String) {
+        val field = EditText(this).apply {
+            setText(existing)
+            minLines = 2
+            maxLines = 5
+            hint = "Memory note (maximum 300 characters)"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Edit saved memory")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Delete") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Delete this memory?")
+                    .setMessage("This note will be removed from this phone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
+                        status.text = if (JarvisMemory.deleteFact(this, index)) "Memory deleted." else "Memory could not be deleted."
+                    }.show()
+            }
+            .setPositiveButton("Save changes") { _, _ ->
+                val updated = JarvisMemory.updateFact(this, index, field.text.toString())
+                status.text = if (updated) "Memory updated." else "Memory not changed. Check that it is not blank or duplicated."
+            }
+            .show()
     }
 
     private fun handleDeviceCommand(prompt: String, speakReply: Boolean): Boolean {
