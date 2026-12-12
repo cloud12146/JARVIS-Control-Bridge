@@ -103,6 +103,7 @@ class MainActivity : Activity() {
         layout.addView(actionButton("Enable screen-control accessibility") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
+        layout.addView(actionButton("Understand current screen") { showScreenUnderstanding() })
         layout.addView(actionButton("Start secure local bridge") {
             startForegroundService(Intent(this, BridgeForegroundService::class.java))
             status.text = "Bridge starting on localhost port " + BridgeServer.PORT + ". Keep token private."
@@ -112,6 +113,27 @@ class MainActivity : Activity() {
             status.text = "Bridge stopped."
         })
         setContentView(layout)
+    }
+
+    private fun showScreenUnderstanding() {
+        val service = JarvisAccessibilityService.instance
+        if (service == null) {
+            status.text = "Pehle JARVIS screen-control accessibility ko Android Settings mein enable karo."
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        val visibleText = runCatching { service.captureVisibleText() }.getOrElse {
+            status.text = "Screen read nahi ho payi: " + (it.message ?: "unknown error")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Current screen — private preview")
+            .setMessage(visibleText)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Send to JARVIS AI") { _, _ ->
+                sendPrompt("Analyze the following text captured from my current screen. Explain what is visible and suggest the next safe step. Do not claim to click or change anything.\\n\\nSCREEN TEXT:\\n" + visibleText, false)
+            }
+            .show()
     }
 
     private fun configureGroqKey() {
