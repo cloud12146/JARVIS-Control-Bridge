@@ -93,6 +93,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
         layout.addView(actionButton("Review local notification digest") { showNotificationDigest() })
+        layout.addView(actionButton("Review JARVIS saved memories") { showSavedMemories() })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable reminder notifications") { requestFeaturePermissions(notificationPermissions(), "Notifications") })
@@ -156,6 +157,7 @@ class MainActivity : Activity() {
             status.text = "Ji, voice session stopped."
             return
         }
+        if (handleMemoryCommand(prompt, speakReply)) return
         if (handleDeviceCommand(prompt, speakReply)) return
         if (handlePhoneCommand(prompt)) return
         val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
@@ -172,7 +174,7 @@ class MainActivity : Activity() {
         aiExecutor.execute {
             try {
                 val history = JarvisMemory.history(this)
-                val answer = GroqClient.ask(key, prompt, history)
+                val answer = GroqClient.ask(key, prompt, history, JarvisMemory.memoryContext(this))
                 JarvisMemory.remember(this, "user", prompt)
                 JarvisMemory.remember(this, "assistant", answer)
                 runOnUiThread {
@@ -192,6 +194,39 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun handleMemoryCommand(prompt: String, speakReply: Boolean): Boolean {
+        val match = Regex("(?i)^(?:yaad rakhna|remember)\\s*[:,-]?\\s*(.+)$").matchEntire(prompt.trim())
+            ?: return false
+        val note = match.groupValues[1].trim()
+        val saved = JarvisMemory.rememberFact(this, note)
+        val reply = if (saved) "Theek hai, maine yeh baat phone ki private JARVIS memory mein save kar li." else "Yeh memory note save nahi ho saka."
+        JarvisMemory.remember(this, "user", prompt)
+        JarvisMemory.remember(this, "assistant", reply)
+        status.text = reply
+        if (speakReply) voice.speak(reply)
+        return true
+    }
+
+    private fun showSavedMemories() {
+        val notes = JarvisMemory.facts(this)
+        val message = if (notes.isEmpty()) "Abhi koi saved memory note nahi hai.\\n\\nBolo: 'Yaad rakhna: mujhe short Hindi replies pasand hain.'"
+            else notes.mapIndexed { index, note -> "${index + 1}. $note" }.joinToString("\\n")
+        AlertDialog.Builder(this)
+            .setTitle("JARVIS saved memories — on this phone")
+            .setMessage(message)
+            .setPositiveButton("Close", null)
+            .setNeutralButton("Clear all") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Clear saved memories?")
+                    .setMessage("All saved notes and recent conversation history will be deleted from this phone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ ->
+                        JarvisMemory.clear(this)
+                        status.text = "JARVIS memory cleared."
+                    }.show()
+            }.show()
     }
 
     private fun handleDeviceCommand(prompt: String, speakReply: Boolean): Boolean {
@@ -321,7 +356,7 @@ class MainActivity : Activity() {
     private fun confirmClearMemory() {
         AlertDialog.Builder(this)
             .setTitle("Clear JARVIS memory?")
-            .setMessage("This deletes the recent conversation history stored privately on this phone. Your Groq key is not affected.")
+            .setMessage("This deletes recent conversation history and saved memory notes stored privately on this phone. Your Groq key is not affected.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Clear") { _, _ ->
                 JarvisMemory.clear(this)
