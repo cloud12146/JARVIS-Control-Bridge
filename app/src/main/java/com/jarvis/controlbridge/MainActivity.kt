@@ -23,6 +23,8 @@ import java.util.concurrent.Executors
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -110,6 +112,7 @@ class MainActivity : Activity() {
         })
         layout.addView(actionButton("Understand current screen") { showScreenUnderstanding() })
         layout.addView(actionButton("Camera — read text in a photo") { captureCameraPhoto() })
+        layout.addView(actionButton("Choose full-resolution photo (Hindi + English OCR)") { choosePhotoForOcr() })
         layout.addView(actionButton("Start secure local bridge") {
             startForegroundService(Intent(this, BridgeForegroundService::class.java))
             status.text = "Bridge starting on localhost port " + BridgeServer.PORT + ". Keep token private."
@@ -131,33 +134,47 @@ class MainActivity : Activity() {
             .onFailure { status.text = "Camera open nahi hua: " + (it.message ?: "error") }
     }
 
-    private fun recognizePhotoText(bitmap: Bitmap) {
-        status.text = "Photo ka text phone par hi read ho raha hai..."
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { result ->
-                recognizer.close()
-                val extracted = result.text.trim().take(7000)
-                if (extracted.isBlank()) {
-                    status.text = "Photo mein readable text nahi mila. Clear photo lekar dobara try karo."
-                    return@addOnSuccessListener
-                }
-                AlertDialog.Builder(this)
-                    .setTitle("Camera OCR — private preview")
-                    .setMessage(extracted)
-                    .setNegativeButton("Close", null)
-                    .setPositiveButton("Ask JARVIS AI") { _, _ ->
-                        sendPrompt("Explain this text read from my camera photo. Reply in my language and do not claim to perform any action.\\n\\nPHOTO TEXT:\\n" + extracted, false)
-                    }
-                    .show()
-                status.text = "Photo text read complete. AI ko bhejne se pehle tumhari permission zaroori hai."
-            }
-            .addOnFailureListener { error ->
-                recognizer.close()
-                status.text = "Photo text read nahi ho paya: " + (error.message ?: "unknown error")
-            }
+    private fun choosePhotoForOcr() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_OCR_IMAGE)
     }
 
+    private fun recognizePhotoText(bitmap: Bitmap) {
+        recognizeImage(InputImage.fromBitmap(bitmap, 0))
+    }
+
+    private fun recognizeImage(image: InputImage) {
+        status.text = "Hindi + English text phone par hi read ho raha hai..."
+        val latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val devanagari = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+        val results = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val remaining = AtomicInteger(2)
+        fun finishOne() {
+            if (remaining.decrementAndGet() != 0) return
+            latin.close()
+            devanagari.close()
+            val extracted = results.joinToString("\\n\\n").trim().take(10000)
+            runOnUiThread {
+                if (extracted.isBlank()) { status.text = "Photo mein readable Hindi/English text nahi mila."; return@runOnUiThread }
+                AlertDialog.Builder(this).setTitle("Photo OCR — private preview").setMessage(extracted)
+                    .setNegativeButton("Close", null)
+                    .setPositiveButton("Ask JARVIS AI") { _, _ ->
+                        sendPrompt("Explain this text read from my photo. Reply in my language. Do not claim to perform actions.\\n\\nPHOTO TEXT:\\n" + extracted, false)
+                    }.show()
+                status.text = "OCR complete. Text AI ko bhejne se pehle tumhari permission li gayi."
+            }
+        }
+        latin.process(image).addOnSuccessListener { result ->
+            if (result.text.isNotBlank()) results.add("ENGLISH / LATIN:\\n" + result.text)
+        }.addOnCompleteListener { finishOne() }
+        devanagari.process(image).addOnSuccessListener { result ->
+            if (result.text.isNotBlank()) results.add("HINDI / DEVANAGARI:\\n" + result.text)
+        }.addOnCompleteListener { finishOne() }
+    }
     private fun showScreenUnderstanding() {
         val service = JarvisAccessibilityService.instance
         if (service == null) {
@@ -534,7 +551,7 @@ class MainActivity : Activity() {
     @Deprecated("Uses the platform activity result callback for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_CAMERA && resultCode == RESULT_OK) {
+        if (requestCode == REQUEST_OCR_IMAGE && resultCode == RESULT_OK) {\n            val uri = data?.data\n            if (uri == null) { status.text = "Photo select nahi hui."; return }\n            try { recognizeImage(InputImage.fromFilePath(this, uri)) }\n            catch (error: Exception) { status.text = "Photo open nahi hui: " + (error.message ?: "error") }\n            return\n        }\n        if (requestCode == REQUEST_CAMERA && resultCode == RESULT_OK) {
             val bitmap = data?.extras?.get("data") as? Bitmap
             if (bitmap != null) recognizePhotoText(bitmap)
             else status.text = "Camera photo receive nahi hui. Dobara try karo."
@@ -586,5 +603,6 @@ class MainActivity : Activity() {
         private const val REQUEST_FEATURE = 4101
         private const val REQUEST_DOCUMENT = 4102
         private const val REQUEST_CAMERA = 4103
+        private const val REQUEST_OCR_IMAGE = 4104
     }
 }
