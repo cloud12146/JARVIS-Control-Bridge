@@ -185,6 +185,35 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handleDeviceCommand(prompt: String): Boolean {
+        val command = JarvisCommandEngine.parse(prompt) ?: return false
+        fun runCommand() {
+            val result = JarvisCommandEngine.execute(this, command)
+            status.text = result.message
+            if (result.success && command !is JarvisCommandEngine.Command.ClickText &&
+                command !is JarvisCommandEngine.Command.TypeText) {
+                JarvisMemory.remember(this, "user", prompt)
+                JarvisMemory.remember(this, "assistant", result.message)
+            }
+        }
+        when (command) {
+            is JarvisCommandEngine.Command.ClickText -> AlertDialog.Builder(this)
+                .setTitle("Confirm screen action")
+                .setMessage("JARVIS will click the visible text: ${command.text}")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Click") { _, _ -> runCommand() }
+                .show()
+            is JarvisCommandEngine.Command.TypeText -> AlertDialog.Builder(this)
+                .setTitle("Confirm text entry")
+                .setMessage("JARVIS will type into the currently focused field. It will not press Send.\\n\\n${command.text}")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Type") { _, _ -> runCommand() }
+                .show()
+            else -> runCommand()
+        }
+        return true
+    }
+
     private fun handlePhoneCommand(prompt: String): Boolean {
         val callMatch = Regex("(?i)^(?:call|phone|dial)\\s+(.+)$").matchEntire(prompt.trim())
         val smsMatch = Regex("(?i)^(?:sms|text|message)\\s+([^:]{1,80}):\\s*(.+)$").matchEntire(prompt.trim())
