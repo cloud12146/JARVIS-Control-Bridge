@@ -152,6 +152,7 @@ class MainActivity : Activity() {
             status.text = "Ji, speech stopped."
             return
         }
+        if (handleDeviceCommand(prompt)) return
         if (handlePhoneCommand(prompt)) return
         val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
         if (key.isNullOrBlank()) {
