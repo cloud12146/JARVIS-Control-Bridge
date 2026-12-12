@@ -76,7 +76,12 @@ class MainActivity : Activity() {
         layout.addView(tokenView)
         layout.addView(status)
         voice = JarvisVoiceEngine(this, { phrase -> sendPrompt(phrase, true) }, { message -> runOnUiThread { status.text = message } })
-        layout.addView(actionButton("Speak to JARVIS (Hindi / Hinglish)") {
+        layout.addView(actionButton("Start JARVIS voice conversation") {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                voice.startConversation()
+            } else requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
+        })
+        layout.addView(actionButton("Speak once to JARVIS") {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.listen()
             else requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
         })
@@ -107,7 +112,6 @@ class MainActivity : Activity() {
         })
         setContentView(layout)
     }
-
 
     private fun configureGroqKey() {
         val field = EditText(this).apply {
@@ -149,13 +153,14 @@ class MainActivity : Activity() {
     private fun sendPrompt(prompt: String, speakReply: Boolean) {
         if (prompt.trim().lowercase().replace(Regex("[.!?]"), "") in setOf("jarvis ruko", "hey jarvis ruko", "jarvis stop", "stop speaking", "ruko")) {
             voice.stopSpeaking()
-            status.text = "Ji, speech stopped."
+            status.text = "Ji, voice session stopped."
             return
         }
-        if (handleDeviceCommand(prompt)) return
+        if (handleDeviceCommand(prompt, speakReply)) return
         if (handlePhoneCommand(prompt)) return
         val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
         if (key.isNullOrBlank()) {
+            voice.stopSpeaking()
             status.text = "Pehle Connect Groq AI securely se API key save karo."
             return
         }
@@ -171,21 +176,25 @@ class MainActivity : Activity() {
                 JarvisMemory.remember(this, "user", prompt)
                 JarvisMemory.remember(this, "assistant", answer)
                 runOnUiThread {
-                    AlertDialog.Builder(this)
+                    if (speakReply) status.text = answer
+                    else AlertDialog.Builder(this)
                         .setTitle("JARVIS")
                         .setMessage(answer)
                         .setPositiveButton("OK", null)
                         .show()
-                    status.text = "JARVIS ready."
+                    status.text = if (speakReply) answer else "JARVIS ready."
                     if (speakReply) voice.speak(answer)
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "AI error: " + (e.message ?: "Request failed") }
+                runOnUiThread {
+                    voice.stopSpeaking()
+                    status.text = "AI error: " + (e.message ?: "Request failed")
+                }
             }
         }
     }
 
-    private fun handleDeviceCommand(prompt: String): Boolean {
+    private fun handleDeviceCommand(prompt: String, speakReply: Boolean): Boolean {
         val command = JarvisCommandEngine.parse(prompt) ?: return false
         fun runCommand() {
             val result = JarvisCommandEngine.execute(this, command)
@@ -195,18 +204,19 @@ class MainActivity : Activity() {
                 JarvisMemory.remember(this, "user", prompt)
                 JarvisMemory.remember(this, "assistant", result.message)
             }
+            if (speakReply) voice.speak(result.message)
         }
         when (command) {
             is JarvisCommandEngine.Command.ClickText -> AlertDialog.Builder(this)
                 .setTitle("Confirm screen action")
                 .setMessage("JARVIS will click the visible text: ${command.text}")
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("Cancel") { _, _ -> if (speakReply) voice.speak("Theek hai, cancel kar diya.") }
                 .setPositiveButton("Click") { _, _ -> runCommand() }
                 .show()
             is JarvisCommandEngine.Command.TypeText -> AlertDialog.Builder(this)
                 .setTitle("Confirm text entry")
                 .setMessage("JARVIS will type into the currently focused field. It will not press Send.\\n\\n${command.text}")
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("Cancel") { _, _ -> if (speakReply) voice.speak("Theek hai, cancel kar diya.") }
                 .setPositiveButton("Type") { _, _ -> runCommand() }
                 .show()
             else -> runCommand()
@@ -246,7 +256,7 @@ class MainActivity : Activity() {
                 val message = smsMatch!!.groupValues[2].trim()
                 AlertDialog.Builder(this)
                     .setTitle("Confirm message draft")
-                    .setMessage("Open SMS composer for " + match.name + " with this message?\n\n" + message + "\n\nNothing will be sent until you press Send in your messaging app.")
+                    .setMessage("Open SMS composer for " + match.name + " with this message?\\n\\n" + message + "\\n\\nNothing will be sent until you press Send in your messaging app.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Open SMS") { _, _ ->
                         runCatching { PhoneActions.openSmsComposer(this, match.phone, message) }
@@ -298,11 +308,11 @@ class MainActivity : Activity() {
             val item = items.optJSONObject(i) ?: continue
             val title = item.optString("title")
             val body = item.optString("text")
-            lines.add(listOf(title, body).filter { it.isNotBlank() }.joinToString("\n"))
+            lines.add(listOf(title, body).filter { it.isNotBlank() }.joinToString("\\n"))
         }
         AlertDialog.Builder(this)
             .setTitle("Recent notifications — on this phone")
-            .setMessage(lines.asReversed().joinToString("\n\n"))
+            .setMessage(lines.asReversed().joinToString("\\n\\n"))
             .setPositiveButton("Close", null)
             .setNeutralButton("Clear digest") { _, _ -> prefs.edit().remove("items").apply(); status.text = "Local notification digest cleared." }
             .show()
