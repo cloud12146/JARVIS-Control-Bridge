@@ -7,6 +7,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
@@ -118,12 +119,12 @@ class JarvisVoiceEngine(
 
 
     /** Installed Hindi voices exposed by the Android TTS engine on this phone. */
-    fun availableHindiVoices(): List<TextToSpeech.Voice> =
+    fun availableHindiVoices(): List<Voice> =
         runCatching {
             tts?.voices.orEmpty()
                 .filter { it.locale.language == "hi" }
                 .distinctBy { it.name }
-                .sortedWith(compareBy<TextToSpeech.Voice> { it.isNetworkConnectionRequired }.thenBy { it.name })
+                .sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }.thenBy { it.name })
         }.getOrDefault(emptyList())
 
     /** Select and remember a voice by its exact engine-provided name. */
