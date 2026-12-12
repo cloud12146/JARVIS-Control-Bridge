@@ -107,6 +107,7 @@ class MainActivity : Activity() {
         layout.addView(actionButton("Review JARVIS saved memories") { showSavedMemories() })
         layout.addView(actionButton("Review AI action history") { showActionHistory() })
         layout.addView(actionButton("Mission Dashboard — JARVIS 2.0") { showMissionDashboard() })
+        layout.addView(actionButton("JARVIS Upgrade Center — 5 systems") { JarvisUpgradeCenter.show(this) })
         layout.addView(actionButton("Clear JARVIS conversation memory") { confirmClearMemory() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable reminder notifications") { requestFeaturePermissions(notificationPermissions(), "Notifications") })
