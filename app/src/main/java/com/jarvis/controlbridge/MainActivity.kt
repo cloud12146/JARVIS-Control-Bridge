@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private lateinit var voice: JarvisVoiceEngine
+    private var activeMissionId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -442,27 +443,33 @@ class MainActivity : Activity() {
     }
 
     private fun runConfirmedActionPlan(phrases: List<String>, commands: List<JarvisCommandEngine.Command>, speakReply: Boolean) {
+        activeMissionId = java.util.UUID.randomUUID().toString()
+        saveMissionState("AWAITING_START", 0, commands.size, "Waiting for user approval", phrases.joinToString(" then "))
         val preview = commands.mapIndexed { i, command -> "${i + 1}. ${actionDescription(command)}" }.joinToString("\n")
         AlertDialog.Builder(this).setTitle("Review action plan (${commands.size} steps)")
             .setMessage(preview + "\n\nHar step se pehle alag confirmation li jayegi. Cancel karne par baaki steps nahi chalenge.")
-            .setNegativeButton("Cancel plan") { _, _ -> recordAction(phrases.joinToString(" then "), "Plan cancelled before start", false) }
-            .setPositiveButton("Start plan") { _, _ -> executePlanStep(phrases, commands, 0, speakReply) }.show()
+            .setNegativeButton("Cancel plan") { _, _ -> saveMissionState("CANCELLED", 0, commands.size, "Cancelled before start", phrases.joinToString(" then ")); recordAction(phrases.joinToString(" then "), "Plan cancelled before start", false) }
+            .setPositiveButton("Start plan") { _, _ -> saveMissionState("RUNNING", 0, commands.size, "Started", phrases.joinToString(" then ")); executePlanStep(phrases, commands, 0, speakReply) }.show()
     }
 
     private fun executePlanStep(phrases: List<String>, commands: List<JarvisCommandEngine.Command>, index: Int, speakReply: Boolean) {
         if (index >= commands.size) { status.text = "JARVIS action plan complete."; if (speakReply) voice.speak("Plan complete."); return }
         val command = commands[index]
+        saveMissionState("AWAITING_CONFIRMATION", index, commands.size, "Waiting for confirmation of step ${index + 1}", phrases.joinToString(" then "))
+        status.text = "Mission progress: ${index}/${commands.size} verified • Step ${index + 1} awaiting confirmation"
         AlertDialog.Builder(this).setTitle("Confirm step ${index + 1} of ${commands.size}")
             .setMessage(actionDescription(command) + "\n\nOnly this step will run now.")
-            .setNegativeButton("Stop plan") { _, _ -> recordAction(phrases[index], "Plan stopped by user at step ${index + 1}", false); status.text = "Action plan stopped." }
+            .setNegativeButton("Stop plan") { _, _ -> saveMissionState("CANCELLED", index, commands.size, "Stopped by user at step ${index + 1}", phrases.joinToString(" then ")); recordAction(phrases[index], "Plan stopped by user at step ${index + 1}", false); status.text = "Action plan stopped." }
             .setPositiveButton("Confirm step") { _, _ ->
                 val result = JarvisCommandEngine.execute(this, command)
                 recordAction(phrases[index], result.message, result.success)
                 status.text = "Step ${index + 1}/${commands.size}: ${result.message}"
                 if (speakReply) voice.speak(result.message)
                 if (result.success) {
+                    saveMissionState("VERIFYING", index, commands.size, "Action executed; awaiting screen review", phrases.joinToString(" then "))
                     verifyMissionStep(phrases, commands, index, speakReply, result.message)
                 } else {
+                    saveMissionState("FAILED", index, commands.size, result.message, phrases.joinToString(" then "))
                     status.text = "Mission stopped because this step failed. " + result.message
                     recordAction("MISSION", "Stopped after failed step ${index + 1}", false)
                 }
@@ -493,23 +500,38 @@ class MainActivity : Activity() {
                 .setTitle(title)
                 .setMessage(message)
                 .setNegativeButton("Stop mission") { _, _ ->
+                    saveMissionState("CANCELLED", completedIndex, commands.size, "Stopped after step ${completedIndex + 1}", phrases.joinToString(" then "))
                     recordAction("MISSION", "User stopped after verifying step ${completedIndex + 1}", false)
                     status.text = "Mission stopped by user."
                     if (speakReply) voice.speak("Mission rok di.")
                 }
             if (nextIndex < commands.size) {
                 dialog.setPositiveButton("Verified — next step") { _, _ ->
+                    saveMissionState("RUNNING", nextIndex, commands.size, "Step ${completedIndex + 1} verified", phrases.joinToString(" then "))
                     executePlanStep(phrases, commands, nextIndex, speakReply)
                 }
             } else {
                 dialog.setPositiveButton("Finish mission") { _, _ ->
+                    saveMissionState("COMPLETED", commands.size, commands.size, "All steps verified by user", phrases.joinToString(" then "))
                     recordAction("MISSION", "All ${commands.size} steps completed and reviewed", true)
-                    status.text = "JARVIS mission complete. Last screen reviewed."
+                    status.text = "JARVIS mission complete. All ${commands.size} steps verified."
                     if (speakReply) voice.speak("Mission complete.")
                 }
             }
             dialog.show()
         }, 1000L)
+    }
+
+    private fun saveMissionState(state: String, completed: Int, total: Int, detail: String, plan: String) {
+        val json = org.json.JSONObject()
+            .put("id", activeMissionId ?: "")
+            .put("state", state)
+            .put("completed", completed.coerceIn(0, total))
+            .put("total", total.coerceAtLeast(0))
+            .put("detail", detail.take(300))
+            .put("plan", plan.take(500))
+            .put("updatedAt", System.currentTimeMillis())
+        getSharedPreferences("jarvis_mission_state", MODE_PRIVATE).edit().putString("current", json.toString()).apply()
     }
 
     private fun actionDescription(command: JarvisCommandEngine.Command): String = when (command) {
@@ -551,7 +573,12 @@ class MainActivity : Activity() {
         val bridge = "Check the persistent JARVIS Bridge notification for live service status (localhost:" + BridgeServer.PORT + ")"
         val accessibility = if (JarvisAccessibilityService.instance != null) "Enabled" else "Not connected"
         val body = buildString {
+            val mission = runCatching { org.json.JSONObject(getSharedPreferences("jarvis_mission_state", MODE_PRIVATE).getString("current", "{}") ?: "{}") }.getOrElse { org.json.JSONObject() }
             append("JARVIS 2.0 — MISSION OVERVIEW\n\n")
+            if (mission.optString("state").isNotBlank()) {
+                append("CURRENT / LAST MISSION: " + mission.optString("state") + "  (" + mission.optInt("completed") + "/" + mission.optInt("total") + " verified)\n")
+                append(mission.optString("detail") + "\n\n")
+            }
             append("Recorded successful actions: " + successful + "\n")
             append("Stopped / failed actions: " + stopped + "\n")
             append("Screen-control service: " + accessibility + "\n")
