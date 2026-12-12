@@ -2,6 +2,7 @@ package com.jarvis.controlbridge
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,13 +10,17 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.text.InputType
+import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.security.SecureRandom
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private val aiExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +65,8 @@ class MainActivity : Activity() {
         layout.addView(subtitle)
         layout.addView(tokenView)
         layout.addView(status)
+        layout.addView(actionButton("Connect Groq AI securely") { configureGroqKey() })
+        layout.addView(actionButton("Chat with JARVIS") { askJarvis() })
         layout.addView(actionButton("Enable microphone") { requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone") })
         layout.addView(actionButton("Enable contacts") { requestFeaturePermissions(arrayOf(Manifest.permission.READ_CONTACTS), "Contacts") })
         layout.addView(actionButton("Enable photos and videos") { requestFeaturePermissions(mediaPermissions(), "Photos and videos") })
@@ -76,6 +83,73 @@ class MainActivity : Activity() {
             status.text = "Bridge stopped."
         })
         setContentView(layout)
+    }
+
+
+    private fun configureGroqKey() {
+        val field = EditText(this).apply {
+            hint = "Paste Groq API key"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Secure Groq setup")
+            .setMessage("Key sirf is phone par Android Keystore se encrypted save hogi. GitHub ya cloud par upload nahi hogi.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save securely") { _, _ ->
+                val key = field.text.toString().trim()
+                try {
+                    SecretStore.saveGroqKey(this, key)
+                    status.text = "Groq key encrypted and saved on this device."
+                } catch (e: Exception) {
+                    status.text = "Could not save key: " + (e.message ?: "unknown error")
+                }
+            }
+            .show()
+    }
+
+    private fun askJarvis() {
+        val field = EditText(this).apply {
+            hint = "Jarvis se kuch bhi poochho..."
+            minLines = 2
+            maxLines = 5
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Talk to JARVIS")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Send") { _, _ ->
+                val prompt = field.text.toString().trim()
+                val key = runCatching { SecretStore.getGroqKey(this) }.getOrNull()
+                if (key.isNullOrBlank()) {
+                    status.text = "Pehle Connect Groq AI securely se API key save karo."
+                    return@setPositiveButton
+                }
+                if (prompt.isBlank()) {
+                    status.text = "Message khaali hai."
+                    return@setPositiveButton
+                }
+                status.text = "JARVIS soch raha hai..."
+                aiExecutor.execute {
+                    try {
+                        val answer = GroqClient.ask(key, prompt)
+                        runOnUiThread {
+                            AlertDialog.Builder(this)
+                                .setTitle("JARVIS")
+                                .setMessage(answer)
+                                .setPositiveButton("OK", null)
+                                .show()
+                            status.text = "JARVIS ready."
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            status.text = "AI error: " + (e.message ?: "Request failed")
+                        }
+                    }
+                }
+            }
+            .show()
     }
 
     private fun actionButton(label: String, action: () -> Unit): Button =
