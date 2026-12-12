@@ -3,25 +3,29 @@ package com.jarvis.controlbridge
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
-/**
- * User-enabled accessibility entry point. It intentionally exposes no public,
- * unauthenticated command receiver. A later authenticated loopback bridge will
- * call only allowlisted operations after pairing.
- */
+/** User-enabled screen-control service. No events or screen content are uploaded. */
 class JarvisAccessibilityService : AccessibilityService() {
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Events are not recorded or uploaded.
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
     }
 
-    override fun onInterrupt() {
-        // Nothing to interrupt.
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
     }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // No screen text, notifications, or events are stored.
+    }
+
+    override fun onInterrupt() {}
 
     fun performBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
-
     fun performHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
 
     fun tap(x: Float, y: Float): Boolean {
@@ -32,14 +36,42 @@ class JarvisAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float): Boolean {
+        val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
     fun clickVisibleText(label: String): Boolean {
         if (label.isBlank() || label.length > 120) return false
         val root = rootInActiveWindow ?: return false
         return try {
-            val nodes = root.findAccessibilityNodeInfosByText(label)
-            nodes.orEmpty().firstOrNull { it.isVisibleToUser && it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+            root.findAccessibilityNodeInfosByText(label).orEmpty()
+                .firstOrNull { it.isVisibleToUser && it.isClickable }
+                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
         } finally {
             root.recycle()
         }
+    }
+
+    fun typeIntoFocusedField(value: String): Boolean {
+        if (value.length > 2000) return false
+        val root = rootInActiveWindow ?: return false
+        return try {
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            }
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } finally {
+            root.recycle()
+        }
+    }
+
+    companion object {
+        @Volatile var instance: JarvisAccessibilityService? = null
+            private set
     }
 }
