@@ -1,6 +1,6 @@
 # JARVIS — Final installation checklist
 
-This checklist is intended for the single final installation after the planned code work is complete.
+This checklist is intended for the one-time installation after the planned code work is complete.
 
 ## Before installation
 
@@ -15,6 +15,8 @@ This checklist is intended for the single final installation after the planned c
 - [ ] Save the Groq API key using Connect Groq AI securely.
 - [ ] Test one text chat and one Hindi voice request.
 - [ ] Test Jarvis Ruko and confirm speech stops.
+- [ ] Test the Hey JARVIS listener: start it from the app, confirm the ongoing microphone notification appears, say the wake phrase, and confirm the notification opens JARVIS. Then tap Start JARVIS voice conversation.
+- [ ] Use Stop microphone in the ongoing notification and confirm the wake listener stops.
 - [ ] Create a short reminder and confirm notification permission.
 - [ ] Test app launch and Back/Home actions with per-action confirmation.
 - [ ] Test screen understanding; inspect the preview before choosing whether to send it to AI.
@@ -26,9 +28,10 @@ This checklist is intended for the single final installation after the planned c
 
 - [ ] Do not share screenshots containing the API key or local pairing token.
 - [ ] Do not enable Accessibility or notification access unless the related features are needed.
-- [ ] Confirm JARVIS does not auto-answer calls.
+- [ ] Confirm JARVIS does not auto-answer incoming calls.
 - [ ] Confirm SMS opens the messaging composer and requires the user's own Send action.
 - [ ] Confirm the local bridge remains bound to localhost only.
+- [ ] Confirm the wake listener shows an ongoing microphone notification and can be stopped.
 
 ## Important
 
