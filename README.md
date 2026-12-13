@@ -39,7 +39,7 @@ Native Android companion for the JARVIS personal-assistant project.
 - The wake listener is user-started, uses a visible foreground-service microphone notification, and can be stopped from that notification. Android speech recognition availability and OEM battery policies can interrupt it.
 - Accessibility access is user-enabled. Screen text is captured only on an explicit user request; no accessibility events are passively stored or uploaded.
 - Notification access is optional. Notification snippets are stored locally and are not automatically sent to Groq.
-- OCR and image labels run on-device. Extracted text and labels are sent to Groq only after the user taps the send/ask button.
+- OCR and image labels run on-device. JARVIS displays a local preview first; extracted text and labels are sent to Groq only after the user explicitly taps Send to JARVIS AI.
 - Groq receives the prompt, recent conversation context, and saved memory notes over HTTPS. Do not send passwords, OTPs, or highly sensitive information.
 - Calls, SMS sending, payments, purchases, and protected settings are not silently executed. JARVIS does not auto-answer incoming calls.
 - Android and OEM background restrictions can affect voice, reminders, and service availability.
