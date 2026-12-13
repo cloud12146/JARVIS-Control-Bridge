@@ -346,7 +346,8 @@ class MainActivity : Activity() {
                     else AlertDialog.Builder(this)
                         .setTitle("JARVIS")
                         .setMessage(answer)
-                        .setPositiveButton("OK", null)
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Speak answer") { _, _ -> voice.speak(answer) }
                         .show()
                     status.text = if (speakReply) answer else "JARVIS ready."
                     if (speakReply) voice.speak(answer)
