@@ -186,11 +186,20 @@ class MainActivity : Activity() {
                     status.text = "Photo se readable text ya recognizable objects nahi mile. Clear photo try karo."
                     return@runOnUiThread
                 }
-                status.text = "Visual Brain analysis complete. JARVIS AI ko photo ka analysis bhej raha hai..."
-                sendPrompt(
-                    "You are JARVIS Visual Brain. Analyze this user-selected photo using the on-device detections and OCR below. Explain likely objects, scene, visible text, and useful observations in the user's language. Clearly distinguish detected labels from uncertain guesses; do not claim details that are not present. Do not claim to perform actions.\n\nON-DEVICE PHOTO ANALYSIS:\n" + extracted,
-                    false
-                )
+                status.text = "Visual Brain analysis complete. Review the on-device results before sharing."
+                AlertDialog.Builder(this)
+                    .setTitle("Review photo analysis — stays on this phone")
+                    .setMessage(extracted)
+                    .setNegativeButton("Keep on device") { _, _ ->
+                        status.text = "Photo analysis kept on this phone. Nothing was sent to AI."
+                    }
+                    .setPositiveButton("Send to JARVIS AI") { _, _ ->
+                        sendPrompt(
+                            "You are JARVIS Visual Brain. Analyze this user-selected photo using the on-device detections and OCR below. Explain likely objects, scene, visible text, and useful observations in the user's language. Clearly distinguish detected labels from uncertain guesses; do not claim details that are not present. Do not claim to perform actions.\n\nON-DEVICE PHOTO ANALYSIS:\n" + extracted,
+                            false
+                        )
+                    }
+                    .show()
             }
         }
         latin.process(image).addOnSuccessListener { result ->
@@ -337,7 +346,8 @@ class MainActivity : Activity() {
                     else AlertDialog.Builder(this)
                         .setTitle("JARVIS")
                         .setMessage(answer)
-                        .setPositiveButton("OK", null)
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Speak answer") { _, _ -> voice.speak(answer) }
                         .show()
                     status.text = if (speakReply) answer else "JARVIS ready."
                     if (speakReply) voice.speak(answer)
