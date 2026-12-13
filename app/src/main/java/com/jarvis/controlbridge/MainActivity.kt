@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         layout.addView(tokenView)
         layout.addView(status)
         voice = JarvisVoiceEngine(this, { phrase -> sendPrompt(phrase, true) }, { message -> runOnUiThread { status.text = message } })
-        layout.addView(actionButton("Start JARVIS voice conversation") {
+        layout.addView(actionButton("Start background wake word — Hey JARVIS") {\n            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {\n                runCatching { startForegroundService(Intent(this, JarvisWakeWordService::class.java)) }\n                    .onSuccess { status.text = "Wake-word listener starting. Microphone notification will remain visible." }\n                    .onFailure { status.text = "Wake-word start failed: " + (it.message ?: "permission or system restriction") }\n            } else requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")\n        })\n        layout.addView(actionButton("Stop background wake word") {\n            stopService(Intent(this, JarvisWakeWordService::class.java))\n            status.text = "Background wake-word microphone stopped."\n        })\n        layout.addView(actionButton("Start JARVIS voice conversation") {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 voice.startConversation()
             } else requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
