@@ -19,6 +19,7 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.security.SecureRandom
 import java.util.concurrent.Executors
@@ -142,7 +143,12 @@ class MainActivity : Activity() {
             stopService(Intent(this, BridgeForegroundService::class.java))
             status.text = "Bridge stopped."
         })
-        setContentView(layout)
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(layout)
+        }
+        setContentView(scrollView)
         if (intent?.getBooleanExtra("siri_start_voice_after_wake", false) == true) {
             layout.post { startWakeConversation() }
         }
