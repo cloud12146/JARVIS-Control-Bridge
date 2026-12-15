@@ -143,6 +143,25 @@ class MainActivity : Activity() {
             status.text = "Bridge stopped."
         })
         setContentView(layout)
+        if (intent?.getBooleanExtra("siri_start_voice_after_wake", false) == true) {
+            layout.post { startWakeConversation() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("siri_start_voice_after_wake", false)) {
+            startWakeConversation()
+        }
+    }
+
+    private fun startWakeConversation() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voice.startConversation()
+        } else {
+            requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
+        }
     }
 
     private fun captureCameraPhoto() {
