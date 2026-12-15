@@ -10,13 +10,14 @@ Native Android companion for the JARVIS personal-assistant project.
 - User-started continuous foreground voice conversation with a visible stop control. No always-on wake word or background microphone.
 - Animated holographic JARVIS core.
 - On-device conversation history and explicit user-approved saved memory notes, with review and clear controls.
-- Deterministic English/Hinglish/Hindi command parser for allowlisted app launches, Back, Home, visible-text click, and focused-field text entry.
+- Deterministic English/Hinglish/Hindi command parser for allowlisted app launches, Back, Home, visible-text click, focused-field text entry, explicit Google web-search handoff, and natural-language minute/hour reminders. Every action is previewed and confirmed before execution.
 - Multi-step command preview, confirmation before every step, stop-on-cancel/failure, and local action history. Maximum five steps.
 - Screen text understanding on explicit request, with preview and confirmation before sending extracted text to Groq.
 - Hindi (Devanagari) and English (Latin) OCR for user-selected images; OCR output stays on-device until the user chooses to send it to AI.
 - Camera-app thumbnail OCR; full-resolution OCR is available through the system photo picker.
 - Permission-gated contact lookup. Calling opens the system dialer after confirmation; it never places a call automatically. SMS opens a prefilled composer and is never silently sent.
-- Local reminders persisted across reboot; Android/OEM battery policies may delay delivery.
+- Local reminders persisted across reboot; Android/OEM battery policies may delay delivery. Voice/text commands such as “remind me in 10 minutes to drink water” and “15 minute baad pani peena yaad dilana” are supported.
+- Explicit web-search commands such as “search web for latest RBI rules” open browser search results. Siri does not yet automatically read or summarize the browser results.
 - Optional notification listener with a local digest of recent notifications; no automatic notification upload to Groq.
 - User-selected PDF, TXT, CSV, DOCX and XLSX extraction. Office files are parsed locally with size limits and previewed before any optional AI submission.
 - Optional local HTTP bridge bound only to 127.0.0.1:8765, protected by a random 192-bit bearer token.
@@ -47,6 +48,7 @@ Native Android companion for the JARVIS personal-assistant project.
 - Full camera vision/image understanding; current photo feature is OCR, not visual reasoning.
 - PDF/DOCX/XLSX/CSV document content extraction and analysis.
 - Calendar integration, call-log access, and broader system integrations.
+- Automatic in-app web browsing and reading/summarizing search-result pages; current research action hands off to the browser.
 - Full streaming chat workspace and persistent chat UI.
 - Automated emulator tests and physical-device validation.
 
