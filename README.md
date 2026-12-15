@@ -1,6 +1,6 @@
-# JARVIS Control Bridge
+# SIRI Control Bridge
 
-Native Android companion for the JARVIS personal-assistant project.
+Native Android companion for the SIRI personal-assistant project.
 
 ## Current capabilities
 
@@ -8,7 +8,7 @@ Native Android companion for the JARVIS personal-assistant project.
 - API key encrypted with AES-GCM; encryption key stored in Android Keystore.
 - Hindi/English speech recognition and device text-to-speech.
 - User-started continuous foreground voice conversation with a visible stop control. No always-on wake word or background microphone.
-- Animated holographic JARVIS core.
+- Animated holographic assistant core.
 - On-device conversation history and explicit user-approved saved memory notes, with review and clear controls.
 - Deterministic English/Hinglish/Hindi command parser for allowlisted app launches, Back, Home, visible-text click, and focused-field text entry.
 - Multi-step command preview, confirmation before every step, stop-on-cancel/failure, and local action history. Maximum five steps.
@@ -24,11 +24,11 @@ Native Android companion for the JARVIS personal-assistant project.
 ## Setup
 
 1. Build the debug APK from the GitHub Actions workflow.
-2. Install it on the Android phone and open JARVIS.
+2. Install it on the Android phone and open SIRI.
 3. Tap Connect Groq AI securely and enter your own Groq API key on the phone. Never paste the key into GitHub, chat, or source files.
 4. Grant microphone, notification, contacts, media, and Accessibility permissions only when you want the corresponding feature.
 5. Test voice, reminders, OCR, screen understanding, and app actions individually.
-6. Keep the existing Termux ~/JARVIS-AI project and its .env unchanged until the native app has been installed and verified on the phone.
+6. Keep the existing Termux assistant project and its .env unchanged until the native app has been installed and verified on the phone.
 
 ## Security and privacy
 
@@ -37,13 +37,13 @@ Native Android companion for the JARVIS personal-assistant project.
 - Notification access is optional. Notification snippets are stored locally and are not automatically sent to Groq.
 - OCR runs on-device. Extracted text is sent to Groq only after the user taps the send/ask button.
 - Groq receives the prompt, recent conversation context, and saved memory notes over HTTPS. Do not send passwords, OTPs, or highly sensitive information.
-- Calls, SMS sending, payments, purchases, and protected settings are not silently executed. JARVIS does not auto-answer incoming calls.
+- Calls, SMS sending, payments, purchases, and protected settings are not silently executed. SIRI does not auto-answer incoming calls.
 - Android and OEM background restrictions can affect voice, reminders, and service availability.
 
 ## Known limitations — not yet implemented
 
 - Always-on wake word and background hands-free listening.
-- Reliable interruption/barge-in while JARVIS is speaking.
+- Reliable interruption/barge-in while SIRI is speaking.
 - Full camera vision/image understanding; current photo feature is OCR, not visual reasoning.
 - PDF/DOCX/XLSX/CSV document content extraction and analysis.
 - Calendar integration, call-log access, and broader system integrations.
