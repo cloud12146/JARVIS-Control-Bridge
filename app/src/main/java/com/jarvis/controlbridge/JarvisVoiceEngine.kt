@@ -64,7 +64,7 @@ class JarvisVoiceEngine(
     fun startConversation() {
         conversationMode = true
         retryCount = 0
-        onStatus("JARVIS voice conversation started. Bolo; rokne ke liye Stop dabao.")
+        onStatus("SIRI voice conversation started. Bolo; rokne ke liye Stop dabao.")
         listenInternal()
     }
 
@@ -184,7 +184,7 @@ class JarvisVoiceEngine(
         handler.removeCallbacksAndMessages(null)
         tts?.stop()
         stopListening()
-        onStatus("JARVIS voice conversation stopped")
+        onStatus("SIRI voice conversation stopped")
     }
 
     fun stopListening() {
