@@ -48,7 +48,10 @@ IDENTITY:
         val messages = JSONArray().put(
             JSONObject().put("role", "system").put("content", SYSTEM_PROMPT)
         )
-        if (agentInstruction.isNotBlank()) {\n            messages.put(JSONObject().put("role", "system").put("content", "Selected specialist mode (guidance only; not an enabled tool): " + agentInstruction.take(1800)))\n        }\n        if (memoryContext.isNotBlank()) {
+        if (agentInstruction.isNotBlank()) {
+            messages.put(JSONObject().put("role", "system").put("content", "Selected specialist mode (guidance only; not an enabled tool): " + agentInstruction.take(1800)))
+        }
+        if (memoryContext.isNotBlank()) {
             messages.put(
                 JSONObject().put("role", "system")
                     .put("content", "User-approved memory notes for context only:\\n" + memoryContext.take(5000))
