@@ -66,7 +66,7 @@ class MainActivity : Activity() {
             setPadding(0, 4, 0, 16)
         }
         val tokenView = TextView(this).apply {
-            text = "Local pairing token (keep private):\\n$token"
+            text = "Local pairing token (keep private):\n$token"
             textSize = 12f
             setTextColor(Color.rgb(150, 184, 204))
             gravity = Gravity.CENTER
