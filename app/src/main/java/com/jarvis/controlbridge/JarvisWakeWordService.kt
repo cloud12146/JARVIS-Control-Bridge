@@ -64,9 +64,8 @@ class JarvisWakeWordService : Service() {
                     override fun onResults(results: android.os.Bundle?) {
                         val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.joinToString(" ").orEmpty().lowercase()
-                        if (words.contains("hey siri") || words.contains("hey jervis") ||
-                            words.contains("हे जार्विस") || words.trim() == "siri" ||
-                            words.contains("जार्विस")) {
+                        if (words.contains("hey siri") || words.contains("हे सिरी") ||
+                            words.contains("सिरी") || words.trim() == "siri") {
                             showWakeNotification()
                             updateNotification("SIRI wake phrase detected — tap notification to talk")
                             scheduleRestart(1800)
