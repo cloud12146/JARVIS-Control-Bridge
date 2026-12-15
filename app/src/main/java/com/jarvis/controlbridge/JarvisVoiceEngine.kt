@@ -34,14 +34,21 @@ class JarvisVoiceEngine(
             val result = tts?.setLanguage(Locale("hi", "IN")) ?: TextToSpeech.ERROR
             ready = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
-            tts?.setSpeechRate(0.90f)
+            tts?.setSpeechRate(0.88f)
+            tts?.setPitch(1.06f)
             val savedVoice = appContext.getSharedPreferences("jarvis_voice", Context.MODE_PRIVATE)
                 .getString("hindi_voice_name", null)
-            if (!savedVoice.isNullOrBlank()) {
-                tts?.voices?.firstOrNull { it.name == savedVoice && it.locale.language == "hi" }?.let {
-                    tts?.voice = it
-                }
-            }
+            val hindiVoices = tts?.voices.orEmpty()
+                .filter { it.locale.language == "hi" }
+                .distinctBy { it.name }
+            val preferredVoice = hindiVoices.firstOrNull { it.name == savedVoice }
+                ?: hindiVoices.sortedWith(
+                    compareBy<Voice> { it.isNetworkConnectionRequired }
+                        .thenByDescending { it.quality }
+                        .thenBy { it.latency }
+                        .thenBy { it.name }
+                ).firstOrNull()
+            preferredVoice?.let { tts?.voice = it }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onError(utteranceId: String?) {
@@ -152,7 +159,12 @@ class JarvisVoiceEngine(
             tts?.voices.orEmpty()
                 .filter { it.locale.language == "hi" }
                 .distinctBy { it.name }
-                .sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }.thenBy { it.name })
+                .sortedWith(
+                    compareBy<Voice> { it.isNetworkConnectionRequired }
+                        .thenByDescending { it.quality }
+                        .thenBy { it.latency }
+                        .thenBy { it.name }
+                )
         }.getOrDefault(emptyList())
 
     /** Select and remember a voice by its exact engine-provided name. */
@@ -164,7 +176,7 @@ class JarvisVoiceEngine(
                 .edit().putString("hindi_voice_name", selected.name).apply()
             true
         }.getOrDefault(false)
-        if (result) onStatus("Hindi voice selected: " + selected.name)
+        if (result) onStatus("Hindi voice selected. Testing SIRI Hindi voice…")
         return result
     }
 
