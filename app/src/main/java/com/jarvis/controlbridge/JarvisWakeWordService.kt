@@ -1,4 +1,4 @@
-package com.jarvis.controlbridge
+package com.siri.controlbridge
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -26,7 +26,7 @@ class JarvisWakeWordService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        val notification = buildNotification("Wake-word listener active — say Hey JARVIS")
+        val notification = buildNotification("Wake-word listener active — say Hey SIRI")
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } else startForeground(NOTIFICATION_ID, notification)
@@ -64,11 +64,11 @@ class JarvisWakeWordService : Service() {
                     override fun onResults(results: android.os.Bundle?) {
                         val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.joinToString(" ").orEmpty().lowercase()
-                        if (words.contains("hey jarvis") || words.contains("hey jervis") ||
-                            words.contains("हे जार्विस") || words.trim() == "jarvis" ||
+                        if (words.contains("hey siri") || words.contains("hey jervis") ||
+                            words.contains("हे जार्विस") || words.trim() == "siri" ||
                             words.contains("जार्विस")) {
                             showWakeNotification()
-                            updateNotification("JARVIS wake phrase detected — tap notification to talk")
+                            updateNotification("SIRI wake phrase detected — tap notification to talk")
                             scheduleRestart(1800)
                         } else scheduleRestart(350)
                     }
@@ -85,7 +85,7 @@ class JarvisWakeWordService : Service() {
                 engine.startListening(intent)
             }
         }.onFailure {
-            updateNotification("Wake listener paused — reopen JARVIS to restart")
+            updateNotification("Wake listener paused — reopen SIRI to restart")
             stopListener()
             stopSelf()
         }
@@ -108,7 +108,7 @@ class JarvisWakeWordService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.notify(WAKE_NOTIFICATION_ID, Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("JARVIS is listening")
+            .setContentTitle("SIRI is listening")
             .setContentText("Wake phrase detected. Tap to start your conversation.")
             .setContentIntent(open).setAutoCancel(true).build())
     }
@@ -119,7 +119,7 @@ class JarvisWakeWordService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("JARVIS Wake Word")
+            .setContentTitle("SIRI Wake Word")
             .setContentText(message)
             .addAction(android.R.drawable.ic_media_pause, "Stop microphone", stop)
             .setOngoing(true).build()
@@ -131,7 +131,7 @@ class JarvisWakeWordService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL_ID, "JARVIS wake-word microphone", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel(CHANNEL_ID, "SIRI wake-word microphone", NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun stopListener() {
@@ -149,8 +149,8 @@ class JarvisWakeWordService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val ACTION_STOP = "com.jarvis.controlbridge.STOP_WAKE_WORD"
-        private const val CHANNEL_ID = "jarvis_wake_word"
+        const val ACTION_STOP = "com.siri.controlbridge.STOP_WAKE_WORD"
+        private const val CHANNEL_ID = "siri_wake_word"
         private const val NOTIFICATION_ID = 7120
         private const val WAKE_NOTIFICATION_ID = 7121
     }
