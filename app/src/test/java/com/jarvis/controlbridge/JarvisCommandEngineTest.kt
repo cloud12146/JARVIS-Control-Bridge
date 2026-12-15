@@ -34,6 +34,11 @@ class JarvisCommandEngineTest {
         assertEquals("gst rules", hindi.query)
     }
 
+    @Test fun parsesDocumentPickerCommand() {
+        assertTrue(JarvisCommandEngine.parse("choose document") is JarvisCommandEngine.Command.OpenDocument)
+        assertTrue(JarvisCommandEngine.parse("file kholo") is JarvisCommandEngine.Command.OpenDocument)
+    }
+
     @Test fun parsesScreenActionsWithoutGuessing() {
         val click = JarvisCommandEngine.parse("click text Settings") as JarvisCommandEngine.Command.ClickText
         assertEquals("settings", click.text)
