@@ -7,7 +7,7 @@ Native Android companion for the SIRI personal-assistant project.
 - Groq chat using openai/gpt-oss-20b; the user enters the API key inside the app.
 - API key encrypted with AES-GCM; encryption key stored in Android Keystore.
 - Hindi/English speech recognition and device text-to-speech.
-- User-started continuous foreground voice conversation with a visible stop control. No always-on wake word or background microphone.
+- User-started foreground voice conversation with a visible stop control, plus an optional user-started foreground wake-phrase listener. Saying “Hey Siri” / “हे सिरी” raises a notification; tapping it stops the wake listener and starts the conversation. This is not an always-on or boot-persistent assistant.
 - Animated holographic assistant core.
 - On-device conversation history and explicit user-approved saved memory notes, with review and clear controls.
 - Deterministic English/Hinglish/Hindi command parser for allowlisted app launches, Back, Home, visible-text click, and focused-field text entry.
@@ -42,7 +42,7 @@ Native Android companion for the SIRI personal-assistant project.
 
 ## Known limitations — not yet implemented
 
-- Always-on wake word and background hands-free listening.
+- Always-on / boot-persistent wake word, automatic conversation without tapping the wake notification, and guaranteed lock-screen operation.
 - Reliable interruption/barge-in while SIRI is speaking.
 - Full camera vision/image understanding; current photo feature is OCR, not visual reasoning.
 - PDF/DOCX/XLSX/CSV document content extraction and analysis.
