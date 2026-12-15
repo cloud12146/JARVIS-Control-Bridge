@@ -28,7 +28,7 @@ class JarvisCoreView(context: Context) : View(context) {
     private var animator: ValueAnimator? = null
 
     init {
-        contentDescription = "Animated JARVIS holographic core"
+        contentDescription = "Animated SIRI holographic core"
         setLayerType(LAYER_TYPE_SOFTWARE, null)
     }
 
