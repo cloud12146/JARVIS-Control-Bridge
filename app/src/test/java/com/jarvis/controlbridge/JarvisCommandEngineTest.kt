@@ -18,6 +18,22 @@ class JarvisCommandEngineTest {
         assertTrue(JarvisCommandEngine.parse("home") is JarvisCommandEngine.Command.Home)
     }
 
+    @Test fun parsesNaturalLanguageReminders() {
+        val reminder = JarvisCommandEngine.parse("remind me in 10 minutes to drink water") as JarvisCommandEngine.Command.SetReminder
+        assertEquals(10, reminder.minutes)
+        assertEquals("drink water", reminder.message)
+        val hinglish = JarvisCommandEngine.parse("15 minute baad pani peena yaad dilana") as JarvisCommandEngine.Command.SetReminder
+        assertEquals(15, hinglish.minutes)
+        assertEquals("pani peena", hinglish.message)
+    }
+
+    @Test fun parsesExplicitWebSearchRequests() {
+        val search = JarvisCommandEngine.parse("search web for latest RBI rules") as JarvisCommandEngine.Command.SearchWeb
+        assertEquals("latest rbi rules", search.query)
+        val hindi = JarvisCommandEngine.parse("internet par GST rules khojo") as JarvisCommandEngine.Command.SearchWeb
+        assertEquals("gst rules", hindi.query)
+    }
+
     @Test fun parsesScreenActionsWithoutGuessing() {
         val click = JarvisCommandEngine.parse("click text Settings") as JarvisCommandEngine.Command.ClickText
         assertEquals("settings", click.text)
