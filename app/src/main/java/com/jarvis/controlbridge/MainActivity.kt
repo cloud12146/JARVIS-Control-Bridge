@@ -329,7 +329,7 @@ class MainActivity : Activity() {
         aiExecutor.execute {
             try {
                 val history = JarvisMemory.history(this)
-                val answer = GroqClient.ask(key, prompt, history, JarvisMemory.memoryContext(this))
+                val agentRoute = SiriAgentRouter.route(prompt)\n                runOnUiThread { status.text = "Siri ${agentRoute.label} Agent soch raha hai..." }\n                val answer = GroqClient.ask(key, prompt, history, JarvisMemory.memoryContext(this), agentRoute.instruction)
                 JarvisMemory.remember(this, "user", prompt)
                 JarvisMemory.remember(this, "assistant", answer)
                 runOnUiThread {
