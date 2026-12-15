@@ -49,7 +49,7 @@ object JarvisCommandEngine {
             text.startsWith("search the web for ") -> text.removePrefix("search the web for ")
             text.startsWith("search web for ") -> text.removePrefix("search web for ")
             text.startsWith("search online for ") -> text.removePrefix("search online for ")
-            text.startsWith("google ") -> text.removePrefix("google ")
+            text.startsWith("google search for ") -> text.removePrefix("google search for ")
             text.startsWith("internet par ") -> text.removePrefix("internet par ").removeSuffix(" khojo").removeSuffix(" dhundo")
             text.startsWith("web par ") -> text.removePrefix("web par ").removeSuffix(" khojo").removeSuffix(" dhundo")
             else -> ""
@@ -124,12 +124,8 @@ object JarvisCommandEngine {
                 .path("/search").appendQueryParameter("q", command.query).build()
             val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching {
-                if (intent.resolveActivity(context.packageManager) == null) {
-                    Execution(true, false, "Koi browser available nahi mila.")
-                } else {
-                    context.startActivity(intent)
-                    Execution(true, true, "Web search khol diya: ${command.query}. Browser ke results Siri abhi automatically read nahi karti.")
-                }
+                context.startActivity(intent)
+                Execution(true, true, "Web search khol diya: ${command.query}. Browser ke results Siri abhi automatically read nahi karti.")
             }.getOrElse { Execution(true, false, "Web search open nahi hua: ${it.message ?: "error"}") }
         }
         is Command.SetReminder -> {
