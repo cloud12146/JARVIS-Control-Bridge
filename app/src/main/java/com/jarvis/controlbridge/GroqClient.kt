@@ -40,14 +40,15 @@ IDENTITY:
         apiKey: String,
         prompt: String,
         history: JSONArray = JSONArray(),
-        memoryContext: String = ""
+        memoryContext: String = "",
+        agentInstruction: String = ""
     ): String {
         require(apiKey.isNotBlank()) { "Groq API key is not configured." }
         require(prompt.isNotBlank()) { "Message is empty." }
         val messages = JSONArray().put(
             JSONObject().put("role", "system").put("content", SYSTEM_PROMPT)
         )
-        if (memoryContext.isNotBlank()) {
+        if (agentInstruction.isNotBlank()) {\n            messages.put(JSONObject().put("role", "system").put("content", "Selected specialist mode (guidance only; not an enabled tool): " + agentInstruction.take(1800)))\n        }\n        if (memoryContext.isNotBlank()) {
             messages.put(
                 JSONObject().put("role", "system")
                     .put("content", "User-approved memory notes for context only:\\n" + memoryContext.take(5000))
