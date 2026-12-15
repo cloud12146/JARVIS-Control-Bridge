@@ -2,6 +2,8 @@ package com.jarvis.controlbridge
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 
 /**
  * Deterministic, permission-respecting command parser.
@@ -15,6 +17,8 @@ object JarvisCommandEngine {
         data object Home : Command()
         data class ClickText(val text: String) : Command()
         data class TypeText(val text: String) : Command()
+        data class SearchWeb(val query: String) : Command()
+        data class SetReminder(val minutes: Int, val message: String) : Command()
     }
 
     data class Execution(val handled: Boolean, val success: Boolean, val message: String)
@@ -39,6 +43,18 @@ object JarvisCommandEngine {
     fun parse(raw: String): Command? {
         val text = normalize(raw)
         if (text.isBlank() || text.length > 500) return null
+
+        parseReminder(text)?.let { return it }
+        val searchQuery = when {
+            text.startsWith("search the web for ") -> text.removePrefix("search the web for ")
+            text.startsWith("search web for ") -> text.removePrefix("search web for ")
+            text.startsWith("search online for ") -> text.removePrefix("search online for ")
+            text.startsWith("google ") -> text.removePrefix("google ")
+            text.startsWith("internet par ") -> text.removePrefix("internet par ").removeSuffix(" khojo").removeSuffix(" dhundo")
+            text.startsWith("web par ") -> text.removePrefix("web par ").removeSuffix(" khojo").removeSuffix(" dhundo")
+            else -> ""
+        }.trim()
+        if (searchQuery.length in 2..250) return Command.SearchWeb(searchQuery)
 
         if (text in setOf("back", "go back", "press back", "peeche jao", "peechhe jao", "वापस जाओ", "पीछे जाओ")) {
             return Command.Back
@@ -103,6 +119,43 @@ object JarvisCommandEngine {
                 else -> "Koi focused text field nahi mila; kuch type nahi hua."
             })
         }
+        is Command.SearchWeb -> {
+            val uri = Uri.Builder().scheme("https").authority("www.google.com")
+                .path("/search").appendQueryParameter("q", command.query).build()
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching {
+                if (intent.resolveActivity(context.packageManager) == null) {
+                    Execution(true, false, "Koi browser available nahi mila.")
+                } else {
+                    context.startActivity(intent)
+                    Execution(true, true, "Web search khol diya: ${command.query}. Browser ke results Siri abhi automatically read nahi karti.")
+                }
+            }.getOrElse { Execution(true, false, "Web search open nahi hua: ${it.message ?: "error"}") }
+        }
+        is Command.SetReminder -> {
+            val scheduled = runCatching { JarvisReminders.schedule(context, command.minutes, command.message) }.getOrDefault(false)
+            val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            Execution(true, scheduled, when {
+                !scheduled -> "Reminder schedule nahi ho saka. Time 1 minute se 7 din ke beech hona chahiye."
+                notificationPermissionMissing -> "Reminder phone mein schedule ho gaya, lekin notification dikhane ke liye Siri notifications permission enable karo."
+                else -> "Reminder set ho gaya: ${command.message} — ${command.minutes} minute baad."
+            })
+        }
+    }
+
+    private fun parseReminder(text: String): Command.SetReminder? {
+        val inPattern = Regex("^(?:remind me|set reminder|reminder)\\s+(?:in|after)\\s+(\\d{1,4})\\s+(minutes?|mins?|m|hours?|hrs?|h)\\s+(?:to|for)?\\s*(.+)$")
+        val laterPattern = Regex("^(\\d{1,4})\\s+(minutes?|mins?|m|hours?|hrs?|h)\\s+(?:baad|later)\\s+(.+?)(?:\\s+yaad(?:\\s+dilana|\\s+rakhna))?$")
+        val hindiPattern = Regex("^(?:mujhe\\s+)?(\\d{1,4})\\s+(minute|minutes|ghante|घंटे|मिनट)\\s+baad\\s+(.+?)(?:\\s+yaad\\s+dilana)?$")
+        val match = inPattern.find(text) ?: laterPattern.find(text) ?: hindiPattern.find(text) ?: return null
+        val amount = match.groupValues[1].toIntOrNull() ?: return null
+        val unit = match.groupValues[2]
+        val message = match.groupValues[3].trim().removeSuffix("yaad dilana").trim()
+        if (message.isBlank() || message.length > 250) return null
+        val minutes = if (unit.startsWith("h") || unit.startsWith("gh") || unit == "घंटे") amount * 60 else amount
+        if (minutes !in 1..10080) return null
+        return Command.SetReminder(minutes, message)
     }
 
     private fun normalize(value: String): String = value.trim().lowercase()
