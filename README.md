@@ -45,7 +45,6 @@ Native Android companion for the SIRI personal-assistant project.
 - Always-on / boot-persistent wake word, automatic conversation without tapping the wake notification, and guaranteed lock-screen operation.
 - Reliable interruption/barge-in while SIRI is speaking.
 - Full camera vision/image understanding; current photo feature is OCR, not visual reasoning.
-- PDF/DOCX/XLSX/CSV document content extraction and analysis.
 - Calendar integration, call-log access, and broader system integrations.
 - Full streaming chat workspace and persistent chat UI.
 - Automated emulator tests and physical-device validation.
