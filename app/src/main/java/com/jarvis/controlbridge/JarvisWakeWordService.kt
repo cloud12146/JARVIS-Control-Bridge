@@ -101,7 +101,9 @@ class JarvisWakeWordService : Service() {
 
     private fun showWakeNotification() {
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            this, 0, Intent(this, MainActivity::class.java)
+                .putExtra("siri_start_voice_after_wake", true)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val manager = getSystemService(NotificationManager::class.java)
