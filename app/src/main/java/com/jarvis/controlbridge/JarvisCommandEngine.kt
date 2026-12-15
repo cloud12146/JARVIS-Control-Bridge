@@ -1,5 +1,6 @@
 package com.jarvis.controlbridge
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,6 +20,7 @@ object JarvisCommandEngine {
         data class TypeText(val text: String) : Command()
         data class SearchWeb(val query: String) : Command()
         data class SetReminder(val minutes: Int, val message: String) : Command()
+        data object OpenDocument : Command()
     }
 
     data class Execution(val handled: Boolean, val success: Boolean, val message: String)
@@ -45,6 +47,9 @@ object JarvisCommandEngine {
         if (text.isBlank() || text.length > 500) return null
 
         parseReminder(text)?.let { return it }
+        if (text in setOf("choose document", "choose documents", "open document", "open file", "select file", "file kholo", "document kholo", "फाइल खोलो", "दस्तावेज खोलो")) {
+            return Command.OpenDocument
+        }
         val searchQuery = when {
             text.startsWith("search the web for ") -> text.removePrefix("search the web for ")
             text.startsWith("search web for ") -> text.removePrefix("search web for ")
@@ -137,6 +142,27 @@ object JarvisCommandEngine {
                 notificationPermissionMissing -> "Reminder phone mein schedule ho gaya, lekin notification dikhane ke liye Siri notifications permission enable karo."
                 else -> "Reminder set ho gaya: ${command.message} — ${command.minutes} minute baad."
             })
+        }
+        Command.OpenDocument -> {
+            val activity = context as? Activity
+            if (activity == null) {
+                Execution(true, false, "Document picker sirf app screen se khul sakta hai.")
+            } else {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                        "application/pdf", "text/plain",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "image/*"
+                    ))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching {
+                    activity.startActivityForResult(intent, 4102)
+                    Execution(true, true, "Document picker opened. File select karo; Siri pehle local preview dikhayegi.")
+                }.getOrElse { Execution(true, false, "Document picker open nahi hua: ${it.message ?: "error"}") }
+            }
         }
     }
 
