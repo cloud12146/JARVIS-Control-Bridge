@@ -9,11 +9,11 @@ import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Five integrated JARVIS extensions. Diagnostics stay on-device. */
+/** Five integrated SIRI extensions. Diagnostics stay on-device. */
 object JarvisUpgradeCenter {
     fun show(activity: Activity) {
         val choices = arrayOf("1. Command Center — system overview", "2. Security Shield — permission audit", "3. Location Intelligence — Maps & nearby", "4. Predictive Intelligence — next-step suggestions", "5. Desktop & Smart Home — pairing status")
-        AlertDialog.Builder(activity).setTitle("JARVIS 2.0 • Upgrade Center")
+        AlertDialog.Builder(activity).setTitle("SIRI 2.0 • Upgrade Center")
             .setItems(choices) { _, which -> when (which) {
                 0 -> commandCenter(activity)
                 1 -> securityShield(activity)
@@ -29,7 +29,7 @@ object JarvisUpgradeCenter {
         val facts = runCatching { JSONArray(a.getSharedPreferences("jarvis_memory", Context.MODE_PRIVATE).getString("facts", "[]")).length() }.getOrDefault(0)
         val configured = !runCatching { SecretStore.getGroqKey(a) }.getOrNull().isNullOrBlank()
         val body = """
-            JARVIS 2.0 COMMAND CENTER
+            SIRI 2.0 COMMAND CENTER
             AI provider: \${if (configured) "Configured" else "Not configured"}
             Voice: Android speech + selected device TTS
             Local bridge: 127.0.0.1:\${BridgeServer.PORT}
@@ -49,14 +49,14 @@ object JarvisUpgradeCenter {
         val lines = (info.requestedPermissions ?: emptyArray()).map { p ->
             (if (a.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED) "GRANTED  " else "NOT GRANTED  ") + p.substringAfterLast(".")
         }
-        val body = "ON-DEVICE PERMISSION AUDIT\n\nThis checks JARVIS permissions only; it does not scan other apps or claim antivirus protection.\n\n" + lines.joinToString("\n") + "\n\nBridge policy: localhost-only, random bearer token. Calls/SMS are handed to system apps; they are not silently sent."
+        val body = "ON-DEVICE PERMISSION AUDIT\n\nThis checks SIRI permissions only; it does not scan other apps or claim antivirus protection.\n\n" + lines.joinToString("\n") + "\n\nBridge policy: localhost-only, random bearer token. Calls/SMS are handed to system apps; they are not silently sent."
         AlertDialog.Builder(a).setTitle("Security Shield").setMessage(body)
             .setPositiveButton("Android app settings") { _, _ -> a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName))) }
             .setNegativeButton("Close", null).show()
     }
     private fun locationIntelligence(a: Activity) {
         AlertDialog.Builder(a).setTitle("Location Intelligence")
-            .setMessage("Nearby searches and routes open in Google Maps. Maps uses the phone's own location settings; JARVIS does not send location to its AI provider here.")
+            .setMessage("Nearby searches and routes open in Google Maps. Maps uses the phone's own location settings; SIRI does not send location to its AI provider here.")
             .setPositiveButton("Find nearby places") { _, _ ->
                 val i = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=services+near+me")).setPackage("com.google.android.apps.maps")
                 if (i.resolveActivity(a.packageManager) != null) a.startActivity(i) else a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/services+near+me")))
@@ -72,8 +72,8 @@ object JarvisUpgradeCenter {
         }
         val repeated = counts.entries.filter { it.value >= 2 }.sortedByDescending { it.value }.take(5)
         val body = buildString {
-            append("PREDICTIVE INTELLIGENCE • LOCAL ONLY\n\nSuggestions use only repeated entries in JARVIS action history; no hidden tracking or automatic actions.\n\n")
-            if (repeated.isEmpty()) append("Not enough repeated action history yet. Recurring tasks may appear here as you use JARVIS.")
+            append("PREDICTIVE INTELLIGENCE • LOCAL ONLY\n\nSuggestions use only repeated entries in SIRI action history; no hidden tracking or automatic actions.\n\n")
+            if (repeated.isEmpty()) append("Not enough repeated action history yet. Recurring tasks may appear here as you use SIRI.")
             else { append("REPEATED TASKS\n"); repeated.forEach { append("• ").append(it.key).append(" — ").append(it.value).append(" times\n") }; append("\nConsider creating reminders for recurring tasks.") }
         }
         AlertDialog.Builder(a).setTitle("Predictive Intelligence").setMessage(body).setPositiveButton("Close", null).show()
