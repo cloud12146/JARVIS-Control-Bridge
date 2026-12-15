@@ -1,4 +1,4 @@
-package com.siri.controlbridge
+package com.jarvis.controlbridge
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -149,7 +149,7 @@ class JarvisWakeWordService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val ACTION_STOP = "com.siri.controlbridge.STOP_WAKE_WORD"
+        const val ACTION_STOP = "com.jarvis.controlbridge.STOP_WAKE_WORD"
         private const val CHANNEL_ID = "siri_wake_word"
         private const val NOTIFICATION_ID = 7120
         private const val WAKE_NOTIFICATION_ID = 7121
