@@ -16,7 +16,7 @@ class BridgeForegroundService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "JARVIS local bridge", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "SIRI local bridge", NotificationManager.IMPORTANCE_LOW)
             )
         }
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -24,7 +24,7 @@ class BridgeForegroundService : Service() {
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-        }.setContentTitle("JARVIS Bridge")
+        }.setContentTitle("SIRI Bridge")
             .setContentText("Secure local control is active on this phone only.")
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setOngoing(true)

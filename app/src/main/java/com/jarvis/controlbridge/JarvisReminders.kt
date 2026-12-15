@@ -114,7 +114,7 @@ object JarvisReminders {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "JARVIS reminders", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(CHANNEL_ID, "SIRI reminders", NotificationManager.IMPORTANCE_HIGH)
             )
         }
     }
@@ -150,7 +150,7 @@ private fun postReminder(context: Context, id: Int, message: String) {
     }
     val notification = builder
         .setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("JARVIS Reminder")
+        .setContentTitle("SIRI Reminder")
         .setContentText(message)
         .setStyle(android.app.Notification.BigTextStyle().bigText(message))
         .setAutoCancel(true)

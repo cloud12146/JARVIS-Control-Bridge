@@ -1,20 +1,20 @@
-# JARVIS — Final installation checklist
+# SIRI — Final installation checklist
 
 This checklist is intended for the single final installation after the planned code work is complete.
 
 ## Before installation
 
 - [ ] Confirm the latest GitHub Actions run is green.
-- [ ] Download the jarvis-control-bridge-debug artifact from that successful run.
-- [ ] Keep the existing Termux ~/JARVIS-AI folder and .env untouched.
+- [ ] Download the siri-control-bridge-debug artifact from that successful run.
+- [ ] Keep the existing Termux ~/SIRI-AI folder and .env untouched.
 - [ ] Keep the Groq API key private; enter it only inside the installed app.
 
 ## First launch
 
-- [ ] Install the APK and launch JARVIS.
+- [ ] Install the APK and launch SIRI.
 - [ ] Save the Groq API key using Connect Groq AI securely.
 - [ ] Test one text chat and one Hindi voice request.
-- [ ] Test Jarvis Ruko and confirm speech stops.
+- [ ] Test SIRI Ruko and confirm speech stops.
 - [ ] Create a short reminder and confirm notification permission.
 - [ ] Test app launch and Back/Home actions with per-action confirmation.
 - [ ] Test screen understanding; inspect the preview before choosing whether to send it to AI.
@@ -26,7 +26,7 @@ This checklist is intended for the single final installation after the planned c
 
 - [ ] Do not share screenshots containing the API key or local pairing token.
 - [ ] Do not enable Accessibility or notification access unless the related features are needed.
-- [ ] Confirm JARVIS does not auto-answer calls.
+- [ ] Confirm SIRI does not auto-answer calls.
 - [ ] Confirm SMS opens the messaging composer and requires the user's own Send action.
 - [ ] Confirm the local bridge remains bound to localhost only.
 
