@@ -52,7 +52,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(7, 19, 33))
         }
         val title = TextView(this).apply {
-            text = "JARVIS"
+            text = "Siri"
             textSize = 32f
             setTextColor(Color.rgb(137, 239, 255))
             letterSpacing = 0.18f
@@ -325,7 +325,7 @@ class MainActivity : Activity() {
             status.text = "Message khaali hai."
             return
         }
-        status.text = "JARVIS soch raha hai..."
+        status.text = "Siri soch rahi hai..."
         aiExecutor.execute {
             try {
                 val history = JarvisMemory.history(this)
@@ -337,11 +337,11 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (speakReply) status.text = answer
                     else AlertDialog.Builder(this)
-                        .setTitle("JARVIS")
+                        .setTitle("Siri")
                         .setMessage(answer)
                         .setPositiveButton("OK", null)
                         .show()
-                    status.text = if (speakReply) answer else "JARVIS ready."
+                    status.text = if (speakReply) answer else "Siri ready."
                     if (speakReply) voice.speak(answer)
                 }
             } catch (e: Exception) {
@@ -582,6 +582,8 @@ class MainActivity : Activity() {
         JarvisCommandEngine.Command.Home -> "Go to home screen"
         is JarvisCommandEngine.Command.ClickText -> "Click visible text: ${command.text}"
         is JarvisCommandEngine.Command.TypeText -> "Type into focused field (will not press Send): ${command.text}"
+        is JarvisCommandEngine.Command.SearchWeb -> "Open web search for: ${command.query}"
+        is JarvisCommandEngine.Command.SetReminder -> "Set reminder in ${command.minutes} minute(s): ${command.message}"
     }
 
     private fun recordAction(request: String, outcome: String, success: Boolean) {
