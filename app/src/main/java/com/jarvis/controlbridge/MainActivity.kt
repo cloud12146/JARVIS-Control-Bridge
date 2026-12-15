@@ -158,6 +158,7 @@ class MainActivity : Activity() {
 
     private fun startWakeConversation() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            stopService(Intent(this, JarvisWakeWordService::class.java))
             voice.startConversation()
         } else {
             requestFeaturePermissions(arrayOf(Manifest.permission.RECORD_AUDIO), "Microphone")
