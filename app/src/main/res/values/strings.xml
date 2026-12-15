@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">JARVIS Control Bridge</string>
-    <string name="accessibility_description">Allows JARVIS to perform screen actions you request, after you enable this service in Android Settings.</string>
+    <string name="app_name">Siri</string>
+    <string name="accessibility_description">Allows Siri to perform screen actions you request, after you enable this service in Android Settings.</string>
 </resources>
