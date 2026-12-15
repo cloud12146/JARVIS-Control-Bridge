@@ -584,6 +584,7 @@ class MainActivity : Activity() {
         is JarvisCommandEngine.Command.TypeText -> "Type into focused field (will not press Send): ${command.text}"
         is JarvisCommandEngine.Command.SearchWeb -> "Open web search for: ${command.query}"
         is JarvisCommandEngine.Command.SetReminder -> "Set reminder in ${command.minutes} minute(s): ${command.message}"
+        JarvisCommandEngine.Command.OpenDocument -> "Open document picker (PDF, TXT, CSV, DOCX, XLSX, images)"
     }
 
     private fun recordAction(request: String, outcome: String, success: Boolean) {
